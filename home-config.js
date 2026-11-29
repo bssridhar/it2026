@@ -14,6 +14,7 @@ window.HOME_CONFIG = {
   // Messages that scroll across the top (internal notices, what's new, reminders).
   // Leave the list empty ([]) to hide the ticker.
   ticker: [
+    "New: AOC-4 and MGT-7 Data Sheet – MCA master data + signed scans → data sheet for every field, pending items, attachment PDFs.",
     "New: Checklists and Procedures – standard client checklists, procedures and links, copied into emails with the formatting; outdated items archived.",
     "New: ROC Compliance – appointment of a director: client checklist, procedure, resolutions, DIR-2 / DIR-8 / MBP-1, DIR-12 data sheet.",
     "New: DSC Register – validity of clients’ DSCs, token in / out, renewal reminders; one register file in a shared folder.",
@@ -155,6 +156,15 @@ window.HOME_CONFIG = {
       status: "available",
       description: "Appointment of directors (one to five at a time) in a private company: list of information and documents for the client (copy / PDF / e-mail), procedure with due dates, Board and general meeting notices and resolutions, DIR-2, DIR-8, MBP-1, appointment letter, DIR-12 data sheet and register entry – from an Excel template.",
       added: "2026-11-19"
+    },
+    {
+      id: "aocmgt",
+      title: "AOC-4 and MGT-7 Data Sheet",
+      category: "Company Law and Audit",
+      path: "aocmgt/index.html",
+      status: "available",
+      description: "From the MCA master data and the signed, scanned financial statements, notice, Board’s report and auditor’s report: reads the pages (OCR), the balance sheet and P&L figures with totals checks, a data sheet for every field of AOC-4 and MGT-7 / MGT-7A, pending items for the client, due dates, and the attachment PDFs made from the signed scans.",
+      added: "2026-11-29"
     },
     {
       id: "depn",

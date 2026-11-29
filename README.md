@@ -28,6 +28,7 @@ folder – `index.html`, `home-config.js`, `shared/` and the tool folders – to
 | `gst9/` | GSTR-9 / 9C Working: reads GSTR-1 and GSTR-3B PDFs (1 to 12 months) – GSTR Recon sheet with formulas, month-wise data, GSTR-9 draft, books-vs-returns summary, filing dates, checks |
 | `dsc/` | DSC Register: validity, purpose, token custody with acknowledgment, reminders; JSON register in a chosen (shared) folder with a lock against simultaneous editing |
 | `procs/` | Checklists and Procedures: client checklists, procedures and links by category (Income-tax, GST, ROC, General), copy into email with formatting, archive with category tabs |
+| `aocmgt/` | AOC-4 and MGT-7 Data Sheet: MCA master data + signed scanned documents (OCR) → figures with totals checks, data sheet for every field of AOC-4 and MGT-7 / MGT-7A (Excel), pending items for the client, due dates, attachment PDFs from the signed scans |
 | `notices/` | Notices and Birthdays: the "Important" strip on the home page (notices with show-from / until dates) and birthday wishes for the team; shared database (`office_notices.json`, `team_birthdays.json`) |
 | `holidays/` | Holiday List: the office holidays year-wise (date, day, occasion), print / copy; the coming holiday is shown in the "Important" strip from 5 days before; shared database (`office_holidays.json`) |
 | `shared/` | Code used by the tools – keep it next to the tool folders |
