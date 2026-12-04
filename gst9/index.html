@@ -81,12 +81,12 @@ td.bad{color:var(--err);font-weight:600}
 <body>
 <main>
   <a class="home" href="../index.html">&larr; All tools</a>
-  <h1>GSTR-9 / 9C Working – from GSTR-1 and GSTR-3B</h1>
-  <p class="sub">Load the GSTR-1 and GSTR-3B PDFs (downloaded from the GST portal) for the year – one month or all twelve at a time. The tool reads them and prepares the GSTR reconciliation working, month-wise data, a GSTR-9 draft and a books-vs-returns summary for GSTR-9C in Excel. The PDFs are read in this browser only.</p>
+  <h1>GSTR-9 / 9C Working – from GSTR-1, GSTR-3B and GSTR-2B</h1>
+  <p class="sub">Load the GSTR-1 and GSTR-3B PDFs and the GSTR-2B Excel files (downloaded from the GST portal) for the year – one month or all twelve at a time. The tool reads them and prepares the GSTR reconciliation working, month-wise data, a GSTR-9 draft and a books-vs-returns summary for GSTR-9C in Excel. The files are read in this browser only.</p>
 
   <div class="card">
-    <div id="drop" class="drop" tabindex="0" role="button"><b>Choose or drop the PDFs here</b><br><span class="hint">GSTR-1 and GSTR-3B, any number of months, in any order. The return type and month are read from each PDF; a month loaded again replaces the earlier one.</span></div>
-    <input type="file" id="pdfs" accept=".pdf" multiple hidden>
+    <div id="drop" class="drop" tabindex="0" role="button"><b>Choose or drop the files here</b><br><span class="hint">GSTR-1 and GSTR-3B PDFs and GSTR-2B Excel files (monthly or quarterly; a GSTR-2B in parts – load the parts together), any number of months, in any order. The return type and month are read from each file; a month loaded again replaces the earlier one.</span></div>
+    <input type="file" id="pdfs" accept=".pdf,.xlsx" multiple hidden>
     <div class="bar" style="margin-top:12px">
       <label style="margin:0">GSTR-1 due on</label><input id="due1" style="width:60px" inputmode="numeric"><span class="hint">th of next month</span>
       <label style="margin:0 0 0 12px">GSTR-3B due on</label><input id="due3b" style="width:60px" inputmode="numeric"><span class="hint">th of next month</span>
@@ -111,7 +111,7 @@ td.bad{color:var(--err);font-weight:600}
   <section class="card">
     <h2>Months loaded and key figures (Rs.)</h2>
     <div class="tw" style="max-height:none"><table class="t" id="grid"></table></div>
-    <p class="hint">3B sales = Tables 3.1(a) + 3.1(b). GSTR-1 net = Tables 4A, 5, 6, 7, amendments and advances, less credit notes (net). Differences above Re. 1 are shown in red. ✕ removes a return.</p>
+    <p class="hint">3B sales = Tables 3.1(a) + 3.1(b). 2B 4A(5) net = GSTR-2B ITC available Part A I less Part B I (credit notes). GSTR-1 net = Tables 4A, 5, 6, 7, amendments and advances, less credit notes (net). Differences above Re. 1 are shown in red. ✕ removes a return.</p>
   </section>
 
   <section class="card">
@@ -122,11 +122,12 @@ td.bad{color:var(--err);font-weight:600}
   <section class="card">
     <h2>Download</h2>
     <div class="outs">
-      <button type="button" class="primary" id="dlXlsx">GSTR-9 / 9C working (Excel)<small>GSTR Recon · GSTR-3B data · GSTR-1 data · GSTR-9 draft · Summary 9C · Filing dates · Checks</small></button>
+      <button type="button" class="primary" id="dlXlsx">GSTR-9 / 9C working (Excel)<small>GSTR Recon · GSTR-3B data · GSTR-1 data · GSTR-2B data · GSTR-9 draft · Summary 9C · Filing dates · Checks</small></button>
     </div>
     <ul class="hint" style="margin:10px 0 0;padding-left:18px">
-      <li><b>GSTR Recon</b> – in the layout of the firm's working sheet: GSTR-3B month-wise, GSTR-1 month-wise with the 3B vs GSTR-1 difference, BOOKS (blank, to be filled) with the books vs GSTR-1 difference, input tax credit vs books, and the ITC break-up. Formulas are kept.</li>
-      <li><b>GSTR-3B data / GSTR-1 data</b> – every table read from each return, month-wise with totals (missing months in grey).</li>
+      <li><b>GSTR Recon</b> – in the layout of the firm's working sheet: GSTR-3B month-wise (with nil rated / exempted 3.1(c)), GSTR-1 month-wise (with Table 8) with the 3B vs GSTR-1 difference, BOOKS (blank, to be filled) with the books vs GSTR-1 difference, input tax credit vs books, and the ITC break-up. Formulas are kept.</li>
+      <li><b>GSTR-3B data</b> – every table read from each return, months down the rows and the tables across, with totals; <b>GSTR-1 data</b> – every table, month-wise with totals (missing months in grey).</li>
+      <li><b>GSTR-2B data</b> (when loaded) – month-wise ITC available (Part A I to IV, Part B), not available, rule 37A reversal and rejected, taxable values, and GSTR-3B 4A(5) vs GSTR-2B. A quarterly GSTR-2B is shown in the last month of the quarter.</li>
       <li><b>GSTR-9 draft</b> – Tables 4 to 9 linked to the data sheets by formulas; yellow cells (splits of ITC, Table 8A, reversals, etc.) are to be entered.</li>
       <li><b>Summary 9C</b> – books vs GSTR-3B vs GSTR-1 for output tax, and books vs GSTR-3B vs GSTR-2B for ITC.</li>
       <li><b>Filing dates</b> – ARN and date of filing against the due dates entered above; <b>Checks</b> – the points listed above.</li>
@@ -141,6 +142,9 @@ td.bad{color:var(--err);font-weight:600}
 <script src="../shared/pdf.min.js"></script>
 <script src="../shared/pdf.worker.min.js"></script>
 <script src="../shared/exceljs.min.js"></script>
+<script src="../shared/pizzip.min.js"></script>
+<script src="../shared/xlsxread.js"></script>
+<script src="../gst2b/lib/read2b.js"></script>
 <script src="lib/parse.js"></script>
 <script src="lib/book.js"></script>
 <script src="lib/app.js"></script>

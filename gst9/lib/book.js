@@ -8,6 +8,33 @@
   "use strict";
   const P = root.GstParse, MONTHS = P.MONTHS;
   const r2 = n => Math.round((n || 0) * 100) / 100;
+  const colL = n => { let t = ''; while (n > 0) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26); } return t; };
+
+  /* ---------- GSTR-2B (data read by gst2b/lib/read2b.js, parts merged) -> compact month figures kept in the case file ----------
+     { period, generated, quarterly, files[], sum: { 'avl|A|I': { igst, cgst, sgst, cess }, ... }, tx: { avl, amend, rcm, imp, na }, n } */
+  const SUMSHEET = { 'ITC Available': 'avl', 'ITC not available': 'na', 'ITC Reversal': 'rev', 'ITC Rejected': 'rej' };
+  function from2B(d, files) {
+    const sum = {}, tx = { avl: 0, amend: 0, rcm: 0, imp: 0, na: 0 };
+    (d.summary || []).forEach(x => { const k = `${SUMSHEET[x.sheet] || x.sheet}|${String(x.part || '').replace(/^Part\s*/i, '')}|${x.no}`;
+      const t = sum[k] = sum[k] || { igst: 0, cgst: 0, sgst: 0, cess: 0, head: x.head, table: x.table }; HEADS.forEach(h => t[h] = r2(t[h] + (x[h] || 0))); });
+    (d.records || []).forEach(rec => {
+      if (rec.kind === 'rej' || rec.kind === 'rev' || rec.kind === 'isd') return;
+      const v = rec.txval || 0;
+      if (rec.kind === 'imp') tx.imp += v;
+      else if (/^no$/i.test(rec.avail)) tx.na += v;
+      else if (/^y/i.test(rec.rcm)) tx.rcm += v;
+      else if (rec.amend) tx.amend += v;
+      else tx.avl += v;
+    });
+    Object.keys(tx).forEach(k => tx[k] = r2(tx[k]));
+    const per = String(d.info.period || '');
+    return { period: per, generated: d.info.generated || '', quarterly: /-/.test(per), files: files || [], sum, tx, n: (d.records || []).length };
+  }
+  /* month of the FY (April..March) for a GSTR-2B period: "October", "Oct", "Oct-Dec" (quarterly -> last month) */
+  function month2B(period) {
+    const last = String(period || '').split(/\s*-\s*/).pop().slice(0, 3).toLowerCase();
+    return MONTHS.find(m => m.slice(0, 3).toLowerCase() === last) || null;
+  }
 
   /* ---------- per-month figures ---------- */
   const g = (ret, key, col) => (ret && ret.data && ret.data[key] && typeof ret.data[key][col] === 'number') ? ret.data[key][col] : 0;
@@ -21,7 +48,7 @@
       const o = { month: m, i, has3b: !!b, has1: !!r, b3: b, r1: r };
       // GSTR-3B
       o.b_sales = g(b, 't31a', 'txval'); o.b_igst = g(b, 't31a', 'igst') + g(b, 't31b', 'igst'); o.b_cgst = g(b, 't31a', 'cgst'); o.b_sgst = g(b, 't31a', 'sgst');
-      o.b_zero = g(b, 't31b', 'txval'); o.b_rcm = g(b, 't31d', 'txval'); ['igst', 'cgst', 'sgst'].forEach(h => { o['b_rcm_' + h] = g(b, 't31d', h); });
+      o.b_zero = g(b, 't31b', 'txval'); o.b_nil = g(b, 't31c', 'txval'); o.b_nongst = g(b, 't31e', 'txval'); o.b_rcm = g(b, 't31d', 'txval'); ['igst', 'cgst', 'sgst'].forEach(h => { o['b_rcm_' + h] = g(b, 't31d', h); });
       ['igst', 'cgst', 'sgst'].forEach(h => {
         o['itc_net_' + h] = g(b, 't4c', h);                                     // 4C
         o['itc_lessrcm_' + h] = g(b, 't4c', h) - g(b, 't4a3', h);              // 4C less 4A(3)
@@ -42,6 +69,10 @@
         o['cn_' + c] = -(g(r, 'cdnr', c) - g(r, 'cdnr_rc', c) + g(r, 'cdnur', c) + g(r, 'cdnra', c) + g(r, 'cdnura', c));
         o['tl_' + c] = g(r, 'total', c);
       });
+      // GSTR-1 Table 8: nil rated + exempted (comparable with GSTR-3B 3.1(c)); non-GST goes with 3.1(e)
+      const split = r && r.data && (r.data.nil || r.data.exempt);
+      o.s_nongst = g(r, 'nongst', 'txval'); o.s_nilex = split ? g(r, 'nil', 'txval') + g(r, 'exempt', 'txval') : g(r, 'nil_total', 'txval') - o.s_nongst;
+      o.g2b = M.g2b || null;
       return o;
     });
   }
@@ -68,6 +99,17 @@
         if (o.int) add('info', `${o.month} GSTR-3B: interest of ${fmt(o.int)} paid.`);
       }
     });
+    // GSTR-2B
+    const got2b = md.filter(o => o.g2b);
+    if (got2b.length) {
+      const qEnd = i => i - (i % 3) + 2, isQ = i => md[i].g2b && md[i].g2b.quarterly;
+      const miss = md.filter(o => !o.g2b && !isQ(qEnd(o.i))).map(o => o.month);
+      if (miss.length) add('info', `GSTR-2B not loaded for: ${miss.join(', ')}.`);
+      md.forEach(o => { if (!isQ(o.i)) return; const dup = md.filter(x => x.i < o.i && qEnd(x.i) === o.i && x.g2b && !x.g2b.quarterly).map(x => x.month);
+        if (dup.length) add('err', `${o.month}: the quarterly GSTR-2B (${o.g2b.period}) covers the whole quarter, and the monthly GSTR-2B of ${dup.join(', ')} is also loaded – the ITC of those months is counted twice. Remove one of them.`); });
+      got2b.forEach(o => { if (!o.has3b) return; const d = ['igst', 'cgst', 'sgst', 'cess'].reduce((t, h) => t + g(o.b3, 't4a5', h) - ((o.g2b.sum['avl|A|I'] || {})[h] || 0) + ((o.g2b.sum['avl|B|I'] || {})[h] || 0), 0);
+        if (Math.abs(d) > 1) add('info', `${o.month}: GSTR-3B 4A(5) differs from the GSTR-2B (4A(5) less credit notes${o.g2b.quarterly ? ', quarter ' + o.g2b.period : ''}) by ${fmt(d)} – see the GSTR-2B data sheet.`); });
+    }
     // filing dates
     filing(st).forEach(f => { if (f.late1 > 0) add('info', `${f.month}: GSTR-1 filed ${f.late1} day(s) after the due date entered.`); if (f.late3 > 0) add('warn', `${f.month}: GSTR-3B filed ${f.late3} day(s) after the due date entered – check interest u/s 50 on tax paid in cash, and late fee.`); });
     if (!out.length) add('ok', 'No exceptions.');
@@ -103,47 +145,50 @@
     /* ===== GSTR Recon (layout of the firm's working sheet) ===== */
     const R = wb.addWorksheet('GSTR Recon', { views: [{ state: 'frozen', xSplit: 1 }] });
     title(R); R.mergeCells('A1:H1');
-    R.getColumn(1).width = 30; for (let c = 2; c <= 27; c++) R.getColumn(c).width = 15;
+    R.getColumn(1).width = 30; for (let c = 2; c <= 28; c++) R.getColumn(c).width = 15;
     // --- block 1: GSTR-3B
     R.getCell('A4').value = 'As per GSTR 3B'; R.getCell('A4').font = { bold: true, size: 12 };
-    R.mergeCells('P4:V4'); head(R, 'P4', 'Total inputs as per monthly tax liability (GSTR-3B)', LIGHT); head(R, 'X4', 'Total to be paid', LIGHT); head(R, 'Y4', 'Tax paid as per GST portal', LIGHT);
-    const H1 = { A: 'MONTH', B: 'SALES (3.1(a))', C: 'OUTPUT IGST (3.1(a)+(b))', D: 'OUTPUT CGST', E: 'OUTPUT SGST', F: 'SEZ / ZERO RATED SALE (3.1(b))', G: 'RCM (3.1(d))', H: 'IGST', I: 'CGST', J: 'SGST', K: 'TOTAL Sales', L: 'IGST', M: 'CGST', N: 'SGST' };
+    R.mergeCells('Q4:W4'); head(R, 'Q4', 'Total inputs as per monthly tax liability (GSTR-3B)', LIGHT); head(R, 'Y4', 'Total to be paid', LIGHT); head(R, 'Z4', 'Tax paid as per GST portal', LIGHT);
+    const H1 = { A: 'MONTH', B: 'SALES (3.1(a))', C: 'OUTPUT IGST (3.1(a)+(b))', D: 'OUTPUT CGST', E: 'OUTPUT SGST', F: 'SEZ / ZERO RATED SALE (3.1(b))', G: 'NIL RATED / EXEMPTED (3.1(c))', H: 'RCM (3.1(d))', I: 'IGST', J: 'CGST', K: 'SGST', L: 'TOTAL Sales (3.1(a)+(b))', M: 'IGST', N: 'CGST', O: 'SGST' };
     Object.entries(H1).forEach(([c, t]) => { R.mergeCells(`${c}5:${c}6`); head(R, c + '5', t); });
-    [['P', 'IGST'], ['Q', 'CGST'], ['R', 'SGST'], ['S', 'Total Inputs'], ['T', 'RCM (4A(3))'], ['U', 'Late fee'], ['V', 'Interest'], ['X', 'Taxable value'], ['Y', 'Paid in cash (6.1)'], ['AA', 'Difference']].forEach(([c, t]) => head(R, c + '6', t));
-    head(R, 'P5', '4C less 4A(3)', LIGHT); R.mergeCells('P5:R5');
+    [['Q', 'IGST'], ['R', 'CGST'], ['S', 'SGST'], ['T', 'Total Inputs'], ['U', 'RCM (4A(3))'], ['V', 'Late fee'], ['W', 'Interest'], ['Y', 'Taxable value'], ['Z', 'Paid in cash (6.1)'], ['AB', 'Difference']].forEach(([c, t]) => head(R, c + '6', t));
+    head(R, 'Q5', '4C less 4A(3)', LIGHT); R.mergeCells('Q5:S5');
     md.forEach((o, i) => { const r = 7 + i; monthCell(R, 'A' + r, i);
-      put(R, 'B' + r, o.b_sales); put(R, 'C' + r, o.b_igst); put(R, 'D' + r, o.b_cgst); put(R, 'E' + r, o.b_sgst); put(R, 'F' + r, o.b_zero); put(R, 'G' + r, o.b_rcm);
-      put(R, 'H' + r, o.b_rcm_igst); put(R, 'I' + r, o.b_rcm_cgst); put(R, 'J' + r, o.b_rcm_sgst);
-      put(R, 'K' + r, `=B${r}+F${r}`); put(R, 'L' + r, `=C${r}`); put(R, 'M' + r, `=D${r}`); put(R, 'N' + r, `=E${r}`);
-      put(R, 'P' + r, o.itc_lessrcm_igst); put(R, 'Q' + r, o.itc_lessrcm_cgst); put(R, 'R' + r, o.itc_lessrcm_sgst); put(R, 'S' + r, `=SUM(P${r}:R${r})`); put(R, 'T' + r, o.itc_rcm_total);
-      put(R, 'U' + r, o.fee); put(R, 'V' + r, o.int); put(R, 'X' + r, `=SUM(L${r}:N${r})-S${r}-U${r}-V${r}`); put(R, 'Y' + r, o.cash); put(R, 'AA' + r, `=X${r}-Y${r}`);
+      put(R, 'B' + r, o.b_sales); put(R, 'C' + r, o.b_igst); put(R, 'D' + r, o.b_cgst); put(R, 'E' + r, o.b_sgst); put(R, 'F' + r, o.b_zero); put(R, 'G' + r, o.b_nil); put(R, 'H' + r, o.b_rcm);
+      put(R, 'I' + r, o.b_rcm_igst); put(R, 'J' + r, o.b_rcm_cgst); put(R, 'K' + r, o.b_rcm_sgst);
+      put(R, 'L' + r, `=B${r}+F${r}`); put(R, 'M' + r, `=C${r}`); put(R, 'N' + r, `=D${r}`); put(R, 'O' + r, `=E${r}`);
+      put(R, 'Q' + r, o.itc_lessrcm_igst); put(R, 'R' + r, o.itc_lessrcm_cgst); put(R, 'S' + r, o.itc_lessrcm_sgst); put(R, 'T' + r, `=SUM(Q${r}:S${r})`); put(R, 'U' + r, o.itc_rcm_total);
+      put(R, 'V' + r, o.fee); put(R, 'W' + r, o.int); put(R, 'Y' + r, `=SUM(M${r}:O${r})-T${r}-V${r}-W${r}`); put(R, 'Z' + r, o.cash); put(R, 'AB' + r, `=Y${r}-Z${r}`);
       if (!o.has3b) R.getCell('A' + r).fill = YEL; });
     const tot = (ws, row, from, to, cols, label) => { put(ws, 'A' + row, label || 'Total', { bold: true }); cols.forEach(c => put(ws, c + row, `=SUM(${c}${from}:${c}${to})`, { bold: true, fill: GREY })); };
-    tot(R, 19, 7, 18, ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'X', 'Y', 'AA']);
-    put(R, 'A20', 'Total as per GSTR-3B Summary'); 'BCDEFGHIJ'.split('').forEach(c => put(R, c + '20', null, { input: true, num: false })); 'BCDEFGHIJ'.split('').forEach(c => R.getCell(c + '20').numFmt = NUM);
-    put(R, 'A21', 'Differences'); 'BCDEFGHIJ'.split('').forEach(c => put(R, c + '21', `=${c}19-${c}20`));
+    tot(R, 19, 7, 18, ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'Y', 'Z', 'AB']);
+    put(R, 'A20', 'Total as per GSTR-3B Summary'); 'BCDEFGHIJK'.split('').forEach(c => put(R, c + '20', null, { input: true, num: false })); 'BCDEFGHIJK'.split('').forEach(c => R.getCell(c + '20').numFmt = NUM);
+    put(R, 'A21', 'Differences'); 'BCDEFGHIJK'.split('').forEach(c => put(R, c + '21', `=${c}19-${c}20`));
+    R.getCell('A22').value = 'Non-GST outward supplies (3.1(e)) are in the GSTR-3B data sheet. TOTAL Sales = 3.1(a) + 3.1(b) (taxable supplies, compared with GSTR-1 below); nil rated / exempted 3.1(c) is compared with GSTR-1 Table 8 in column S below.';
+    R.getCell('A22').font = { italic: true, size: 9, color: { argb: 'FF5B6475' } };
     // --- block 2: GSTR-1
     R.getCell('A24').value = 'GSTR-1'; R.getCell('A24').font = { bold: true, size: 12 };
     R.mergeCells('A25:E25'); head(R, 'A25', 'SALE', LIGHT); R.mergeCells('F25:I25'); head(R, 'F25', 'CREDIT NOTE (net of debit notes)', LIGHT); R.mergeCells('J25:M25'); head(R, 'J25', 'TOTAL', LIGHT);
-    R.mergeCells('O25:R25'); head(R, 'O25', 'Differences between GSTR-3B VS GSTR-1', LIGHT); R.mergeCells('T25:W25'); head(R, 'T25', 'Check with the GSTR-1 total liability', LIGHT);
-    const H2 = { A: 'MONTH', B: 'SALES', C: 'OUTPUT IGST', D: 'OUTPUT CGST', E: 'OUTPUT SGST', F: 'CREDIT NOTE TAXABLE', G: 'CN IGST', H: 'CN CGST', I: 'CN SGST', J: 'TAXABLE SALE', K: 'IGST', L: 'CGST', M: 'SGST', O: 'TAXABLE SALE', P: 'IGST', Q: 'CGST', R: 'SGST', T: 'Taxable value as per GSTR-1', U: 'Difference', V: 'Tax as per GSTR-1', W: 'Difference' };
+    R.mergeCells('O25:S25'); head(R, 'O25', 'Differences between GSTR-3B VS GSTR-1', LIGHT); R.mergeCells('T25:W25'); head(R, 'T25', 'Check with the GSTR-1 total liability', LIGHT);
+    const H2 = { A: 'MONTH', B: 'SALES', C: 'OUTPUT IGST', D: 'OUTPUT CGST', E: 'OUTPUT SGST', F: 'CREDIT NOTE TAXABLE', G: 'CN IGST', H: 'CN CGST', I: 'CN SGST', J: 'TAXABLE SALE', K: 'IGST', L: 'CGST', M: 'SGST', N: 'NIL RATED / EXEMPTED (Table 8)', O: 'TAXABLE SALE', P: 'IGST', Q: 'CGST', R: 'SGST', S: 'NIL / EXEMPTED (3.1(c) less Table 8)', T: 'Taxable value as per GSTR-1', U: 'Difference', V: 'Tax as per GSTR-1', W: 'Difference' };
     Object.entries(H2).forEach(([c, t]) => { R.mergeCells(`${c}26:${c}27`); head(R, c + '26', t); });
     md.forEach((o, i) => { const r = 28 + i, b = 7 + i; monthCell(R, 'A' + r, i);
       put(R, 'B' + r, o.s_txval); put(R, 'C' + r, o.s_igst); put(R, 'D' + r, o.s_cgst); put(R, 'E' + r, o.s_sgst);
       put(R, 'F' + r, o.cn_txval); put(R, 'G' + r, o.cn_igst); put(R, 'H' + r, o.cn_cgst); put(R, 'I' + r, o.cn_sgst);
       put(R, 'J' + r, `=B${r}-F${r}`); put(R, 'K' + r, `=C${r}-G${r}`); put(R, 'L' + r, `=D${r}-H${r}`); put(R, 'M' + r, `=E${r}-I${r}`);
-      put(R, 'O' + r, `=K${b}-J${r}`); put(R, 'P' + r, `=L${b}-K${r}`); put(R, 'Q' + r, `=M${b}-L${r}`); put(R, 'R' + r, `=N${b}-M${r}`);
+      put(R, 'N' + r, o.s_nilex);
+      put(R, 'O' + r, `=L${b}-J${r}`); put(R, 'P' + r, `=M${b}-K${r}`); put(R, 'Q' + r, `=N${b}-L${r}`); put(R, 'R' + r, `=O${b}-M${r}`); put(R, 'S' + r, `=G${b}-N${r}`);
       put(R, 'T' + r, o.tl_txval); put(R, 'U' + r, `=J${r}-T${r}`); put(R, 'V' + r, o.tl_igst + o.tl_cgst + o.tl_sgst); put(R, 'W' + r, `=K${r}+L${r}+M${r}-V${r}`);
       if (!o.has1) R.getCell('A' + r).fill = YEL; });
-    tot(R, 40, 28, 39, ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'O', 'P', 'Q', 'R', 'T', 'U', 'V', 'W']);
+    tot(R, 40, 28, 39, ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W']);
     put(R, 'A41', 'Total as per GSTR-1 Summary'); 'BCDEFGHI'.split('').forEach(c => { put(R, c + '41', null, { input: true }); R.getCell(c + '41').numFmt = NUM; });
     put(R, 'A42', 'Differences'); 'BCDEFGHI'.split('').forEach(c => put(R, c + '42', `=${c}40-${c}41`));
-    R.getCell('A43').value = 'Sales = GSTR-1 Tables 4A, 5, 6A, 6B, 6C, 7, amendments (9A, 10) and advances (11A less 11B). Reverse charge supplies (4B) are not included. Credit notes = net of Tables 9B and 9C (other than reverse charge), shown positive.';
+    R.getCell('A43').value = 'Sales = GSTR-1 Tables 4A, 5, 6A, 6B, 6C, 7, amendments (9A, 10) and advances (11A less 11B). Reverse charge supplies (4B) are not included. Credit notes = net of Tables 9B and 9C (other than reverse charge), shown positive. Table 8 = nil rated + exempted (non-GST supplies of Table 8 are compared with 3.1(e) – see the GSTR-1 data sheet).';
     R.getCell('A43').font = { italic: true, size: 9, color: { argb: 'FF5B6475' } };
     // --- block 3: books (left blank for the user)
     R.getCell('A45').value = 'BOOKS'; R.getCell('A45').font = { bold: true, size: 12 };
     R.mergeCells('A46:E46'); head(R, 'A46', 'SALE', LIGHT); R.mergeCells('F46:I46'); head(R, 'F46', 'CREDIT NOTE', LIGHT); R.mergeCells('J46:M46'); head(R, 'J46', 'TOTAL', LIGHT); R.mergeCells('O46:R46'); head(R, 'O46', 'Differences between Books VS GSTR-1', LIGHT);
-    Object.entries(H2).filter(([c]) => !'TUVW'.includes(c)).forEach(([c, t]) => { R.mergeCells(`${c}47:${c}48`); head(R, c + '47', t); });
+    Object.entries(H2).filter(([c]) => !'NSTUVW'.includes(c)).forEach(([c, t]) => { R.mergeCells(`${c}47:${c}48`); head(R, c + '47', t); });
     md.forEach((o, i) => { const r = 49 + i, g1 = 28 + i; monthCell(R, 'A' + r, i);
       ['B', 'C', 'D', 'F', 'G', 'H'].forEach(c => { put(R, c + r, null, { input: true }); R.getCell(c + r).numFmt = NUM; });
       put(R, 'E' + r, `=D${r}`); put(R, 'I' + r, `=H${r}`);
@@ -193,19 +238,85 @@
             const has = ret && ret.data && ret.data[key] && typeof ret.data[key][col] === 'number';
             cell.value = has ? r2(ret.data[key][col]) : null; cell.numFmt = NUM; cell.border = BOX; if (!ret) cell.fill = GREY; });
           put(D, 'N' + r, `=SUM(B${r}:M${r})`, { bold: true });
-          ref[`${type}|${key}|${col}`] = { sheet: sheetName, row: r }; r++;
+          ref[`${type}|${key}|${col}`] = { sheet: sheetName, cell: 'N' + r }; r++;
         });
       });
+      return D;
+    }
+    // months down the rows, every table / column across (two heading rows: the table, then its column)
+    function dataSheetT(sheetName, type, fields, note) {
+      const D = wb.addWorksheet(sheetName, { views: [{ state: 'frozen', xSplit: 1, ySplit: 5 }] });
+      title(D, note); D.getColumn(1).width = 12; D.getRow(4).height = 62;
+      head(D, 'A4', 'Month'); D.mergeCells('A4:A5');
+      let c = 2;
+      fields.forEach(([key, label, cols]) => {
+        const c0 = c; cols.forEach(col => {
+          const L = colL(c); D.getColumn(c).width = 14; head(D, L + '5', COLNAME[col], LIGHT);
+          MONTHS.forEach((m, i) => { const ret = ((st.months || {})[m] || {})[type]; const cell = D.getCell(6 + i, c);
+            const has = ret && ret.data && ret.data[key] && typeof ret.data[key][col] === 'number';
+            cell.value = has ? r2(ret.data[key][col]) : null; cell.numFmt = NUM; cell.border = BOX; if (!ret) cell.fill = GREY; });
+          put(D, L + '18', `=SUM(${L}6:${L}17)`, { bold: true, fill: GREY });
+          ref[`${type}|${key}|${col}`] = { sheet: sheetName, cell: L + '18', col: L }; c++; });
+        if (c - 1 > c0) D.mergeCells(4, c0, 4, c - 1); head(D, colL(c0) + '4', label);
+      });
+      MONTHS.forEach((m, i) => { monthCell(D, 'A' + (6 + i), i); if (!((st.months || {})[m] || {})[type]) D.getCell('A' + (6 + i)).fill = YEL; });
+      put(D, 'A18', 'Total', { bold: true, num: false });
+      D.getCell('A20').value = 'Months in yellow / grey: return not loaded. A quarterly return is shown in the last month of the quarter.'; D.getCell('A20').font = { italic: true, size: 9 };
       return D;
     }
     const COLNAME = { txval: 'Taxable value', igst: 'Integrated tax', cgst: 'Central tax', sgst: 'State/UT tax', cess: 'Cess', inter: 'Inter-State', intra: 'Intra-State',
       payable: 'Tax payable', adj_neg: 'Adjustment of negative liability', net_payable: 'Net tax payable', itc_igst: 'Paid through ITC – Integrated tax', itc_cgst: 'Paid through ITC – Central tax', itc_sgst: 'Paid through ITC – State/UT tax', itc_cess: 'Paid through ITC – Cess', cash: 'Tax paid in cash', int_cash: 'Interest paid in cash', fee_cash: 'Late fee paid in cash', count: 'Number' };
     const f3 = P.FIELDS3B.map(([k, , cols, label]) => [k, label, cols]);
     ['A', 'B'].forEach(b => [['igst', 'Integrated tax'], ['cgst', 'Central tax'], ['sgst', 'State/UT tax'], ['cess', 'Cess']].forEach(([h, hn]) => f3.push([`t61${b}_${h}`, `6.1 Payment of tax – ${b === 'A' ? '(A) other than reverse charge' : '(B) reverse charge and u/s 9(5)'} – ${hn}`, P.C61])));
-    dataSheet('GSTR-3B data', 'b3', f3, 'GSTR-3B month-wise, as read from the returns');
+    dataSheetT('GSTR-3B data', 'b3', f3, 'GSTR-3B month-wise, as read from the returns');
     const f1 = P.FIELDS1.map(([k, , , cols, label]) => [k, label, cols]).concat([['docs', '13 Documents issued – net', ['count']]]);
     dataSheet('GSTR-1 data', 'r1', f1, 'GSTR-1 month-wise, as read from the returns (amendments and notes are net differentials)');
-    const T = (type, key, col) => { const x = ref[`${type}|${key}|${col}`]; return x ? `'${x.sheet}'!N${x.row}` : '0'; };
+    const T = (type, key, col) => { const x = ref[`${type}|${key}|${col}`]; return x ? `'${x.sheet}'!${x.cell}` : '0'; };
+    const B3m = (key, col, i) => { const x = ref[`b3|${key}|${col}`]; return x ? `'${x.sheet}'!${x.col}${6 + i}` : '0'; };
+
+    /* ===== GSTR-2B data (months down the rows) ===== */
+    const any2b = md.some(o => o.g2b), ref2b = {};
+    if (any2b) {
+      const B = wb.addWorksheet('GSTR-2B data', { views: [{ state: 'frozen', xSplit: 1, ySplit: 5 }] });
+      title(B, 'GSTR-2B month-wise, as read from the Excel files downloaded from the portal'); B.getColumn(1).width = 12; B.getRow(4).height = 62;
+      head(B, 'A4', 'Month'); B.mergeCells('A4:A5');
+      const H4 = ['igst', 'cgst', 'sgst', 'cess'], HN = { igst: 'IGST', cgst: 'CGST', sgst: 'SGST', cess: 'Cess' };
+      const sv = (o, key, h) => { const x = o.g2b && o.g2b.sum[key]; return x ? x[h] || 0 : 0; };
+      const tv = (o, k) => o.g2b ? o.g2b.tx[k] || 0 : 0;
+      const cols = {}; let c = 2;
+      // groups: { label, k, subs: [{ name, fn(o, i, r) -> value | '=formula' | null }] }; heads groups get one column per tax head, id k|igst ...
+      const heads = (fn, always) => H4.map(h => ({ h, name: HN[h], fn: (o, i, r) => (o.g2b || always) ? fn(o, i, r, h) : null }));
+      const A4 = ['avl|A|I', 'avl|A|II', 'avl|A|III', 'avl|A|IV'];
+      const groups = [
+        { label: 'Return period in the GSTR-2B', text: true, subs: [{ id: 'per', name: 'Period', fn: o => o.g2b ? o.g2b.period : '' }, { id: 'gen', name: 'Generated on', fn: o => o.g2b ? o.g2b.generated : '' }] },
+        ...[['avl|A|I', 'ITC available – Part A I: All other ITC – supplies from registered persons (4A(5))'], ['avl|A|II', 'ITC available – Part A II: Inward supplies from ISD (4A(4))'],
+          ['avl|A|III', 'ITC available – Part A III: Inward supplies liable for reverse charge (3.1(d), 4A(3))'], ['avl|A|IV', 'ITC available – Part A IV: Import of goods (4A(1))'],
+          ['avl|B|I', 'ITC available – Part B I: Others – credit notes, etc. (to be reduced from 4A)']].map(([k, label]) => ({ label, k, subs: heads((o, i, r, h) => sv(o, k, h)) })),
+        { label: 'Net ITC available (Part A I to IV less Part B)', k: 'net', subs: heads((o, i, r, h) => o.g2b ? '=' + A4.map(k => cols[k + '|' + h] + r).join('+') + '-' + cols['avl|B|I|' + h] + r : null) },
+        { label: 'ITC not available – Part A (4D(2))', k: 'naA', subs: heads((o, i, r, h) => ['na|A|I', 'na|A|II', 'na|A|III'].reduce((t, k) => t + sv(o, k, h), 0)) },
+        { label: 'ITC not available – Part B (credit notes)', k: 'naB', subs: heads((o, i, r, h) => sv(o, 'na|B|I', h)) },
+        { label: 'ITC reversal – rule 37A (4B(2))', k: 'rev', subs: heads((o, i, r, h) => sv(o, 'rev|A|I', h)) },
+        { label: 'ITC rejected (IMS) – Part A', k: 'rej', subs: heads((o, i, r, h) => sv(o, 'rej|A|I', h) + sv(o, 'rej|A|II', h)) },
+        { label: 'Taxable value (added up from the invoice-wise sheets of the GSTR-2B)', subs: [['avl', 'B2B / ECO / notes – ITC available (other than RCM)'], ['amend', 'Amendments (B2BA, CDNRA, ECOA – as shown)'],
+          ['rcm', 'Reverse charge'], ['imp', 'Import of goods (bills of entry)'], ['na', 'ITC not available']].map(([id, name]) => ({ id: 'tv|' + id, name, fn: o => o.g2b ? tv(o, id) : null })) },
+        { label: 'GSTR-3B Table 4A(5) – All other ITC', k: 'b3', always: true, subs: heads((o, i, r, h) => '=' + B3m('t4a5', h, i), true) },
+        { label: 'GSTR-2B 4A(5) net (Part A I less Part B I)', k: 'b2', subs: heads((o, i, r, h) => o.g2b ? `=${cols['avl|A|I|' + h]}${r}-${cols['avl|B|I|' + h]}${r}` : null) },
+        { label: 'Difference: GSTR-3B 4A(5) less GSTR-2B', k: 'diff', subs: heads((o, i, r, h) => `=${cols['b3|' + h]}${r}-${cols['b2|' + h]}${r}`) }];
+      groups.forEach(gp => gp.subs.forEach(x => { x.id = x.id || gp.k + '|' + x.h; x.L = cols[x.id] = colL(c++); }));
+      groups.forEach(gp => {
+        gp.subs.forEach(x => { const L = x.L; B.getColumn(L).width = gp.text ? 13 : 14; head(B, L + '5', x.name, LIGHT);
+          md.forEach((o, i) => { const r = 6 + i, cell = put(B, L + r, x.fn(o, i, r), { num: !gp.text }); if (!gp.text) cell.numFmt = NUM; if (!o.g2b && !gp.always) cell.fill = GREY; });
+          if (!gp.text) { put(B, L + '18', `=SUM(${L}6:${L}17)`, { bold: true, fill: GREY }); ref2b[x.id] = `'GSTR-2B data'!${L}18`; } });
+        const L0 = gp.subs[0].L, L1 = gp.subs[gp.subs.length - 1].L; if (L1 !== L0) B.mergeCells(`${L0}4:${L1}4`); head(B, L0 + '4', gp.label);
+      });
+      md.forEach((o, i) => { monthCell(B, 'A' + (6 + i), i); if (!o.g2b) B.getCell('A' + (6 + i)).fill = YEL; });
+      put(B, 'A18', 'Total', { bold: true, num: false });
+      const nb = ['Figures are from the summary sheets of the GSTR-2B (ITC Available, ITC not available, ITC Reversal, ITC Rejected); taxable values are added up from the invoice-wise sheets.',
+        'A quarterly GSTR-2B (QRMP) is shown in the last month of the quarter. Months in yellow: GSTR-2B not loaded.',
+        'GSTR-9 Table 8A on the portal is worked out on the document date of the invoices (including those appearing in the GSTR-2B of the next year) – it will differ from the monthly total here; take the portal figure for 8A.'];
+      nb.forEach((t, k) => { const x = B.getCell('A' + (20 + k)); x.value = t; x.font = { italic: true, size: 9 }; });
+    }
+    const G2 = (k, h) => ref2b[k + '|' + h] || null;
 
     /* ===== GSTR-9 draft ===== */
     const G = wb.addWorksheet('GSTR-9 draft', { views: [{ state: 'frozen', ySplit: 4 }] });
@@ -300,7 +411,8 @@
     gr++;
     section('Pt. III – Table 8: Other ITC related information');
     hdr(['Table', 'Description', '', 'Integrated tax', 'Central tax', 'State/UT tax', 'Cess', 'Source / note']);
-    line('8A', 'ITC as per GSTR-2B (as auto-populated in Table 8A)', null, Ti({ input: true, note: 'Enter from the portal' }));
+    line('8A', 'ITC as per GSTR-2B (as auto-populated in Table 8A)', null, Ti({ input: true, note: 'Enter the figure auto-populated on the portal' }));
+    if (any2b) line('8A-2B', 'For reference: GSTR-2B loaded in the tool – 4A(5) less credit notes (Part A I less Part B I), month-wise total', (c) => G2('b2', c), Ti({ note: 'From the GSTR-2B data sheet – not part of the form. The portal works out 8A on the document date, so it can differ.' }));
     line('8B', 'ITC as per sum total of 6(B) and 6(H) above', (c, L) => `SUM(${L}${rowOf['6B-I']}:${L}${rowOf['6B-S']})+${at('6H', L)}`, Ti({}));
     line('8C', 'ITC on inward supplies (other than imports and inward supplies liable to reverse charge but includes services received from SEZs) received during the financial year but availed in the next financial year', null, Ti({ input: true }));
     line('8D', 'Difference [A-(B+C)]', (c, L) => `${at('8A', L)}-(${at('8B', L)}+${at('8C', L)})`, Ti({ bold: true }));
@@ -340,9 +452,9 @@
     const srow = (r, label, cells, o = {}) => { put(S, 'A' + r, label, { num: false, bold: o.bold }); ['B', 'C', 'D', 'E'].forEach((c, k) => { const v = cells ? cells[k] : null; if (v === null || v === undefined) { put(S, c + r, null, { input: true }); S.getCell(c + r).numFmt = NUM; } else put(S, c + r, v, { bold: o.bold }); }); put(S, 'F' + r, `=SUM(C${r}:E${r})`, { bold: o.bold }); };
     const irow = (r, label, cells, o = {}) => { put(S, 'I' + r, label, { num: false, bold: o.bold }); ['J', 'K', 'L'].forEach((c, k) => { const v = cells ? cells[k] : null; if (v === null || v === undefined) { put(S, c + r, null, { input: true }); S.getCell(c + r).numFmt = NUM; } else put(S, c + r, v, { bold: o.bold }); }); put(S, 'M' + r, `=SUM(J${r}:L${r})`, { bold: o.bold }); };
     const RC = "'GSTR Recon'!";
-    srow(7, 'As per GSTR-3B (3.1(a) and (b))', [`=${RC}K19`, `=${RC}L19`, `=${RC}M19`, `=${RC}N19`]);
+    srow(7, 'As per GSTR-3B (3.1(a) and (b))', [`=${RC}L19`, `=${RC}M19`, `=${RC}N19`, `=${RC}O19`]);
     srow(8, 'Exempted / nil rated / non-GST as per GSTR-3B (3.1(c), (e))', [`=${T('b3', 't31c', 'txval')}+${T('b3', 't31e', 'txval')}`, 0, 0, 0]);
-    srow(9, 'RCM as per GSTR-3B (3.1(d))', [`=${RC}G19`, `=${RC}H19`, `=${RC}I19`, `=${RC}J19`]);
+    srow(9, 'RCM as per GSTR-3B (3.1(d))', [`=${RC}H19`, `=${RC}I19`, `=${RC}J19`, `=${RC}K19`]);
     srow(10, 'Total GSTR-3B', ['=SUM(B7:B9)', '=SUM(C7:C9)', '=SUM(D7:D9)', '=SUM(E7:E9)'], { bold: true });
     srow(11, 'Sales as per books', [`=${RC}B61`, `=${RC}C61`, `=${RC}D61`, `=${RC}E61`]);
     srow(12, 'Exempted / nil rated as per books', null);
@@ -364,9 +476,11 @@
     irow(16, 'RCM ITC not accounted in books', null);
     irow(17, 'Accounted in books but not in GSTR-3B', null);
     irow(18, 'Unexplained difference', ['=J13-J15-J16+J17', '=K13-K15-K16+K17', '=L13-L15-L16+L17'], { bold: true });
-    irow(20, 'ITC as per GSTR-2B (Table 8A)', [`='GSTR-9 draft'!D${rowOf['8A']}`, `='GSTR-9 draft'!E${rowOf['8A']}`, `='GSTR-9 draft'!F${rowOf['8A']}`]);
-    irow(21, 'GSTR-3B vs GSTR-2B', ['=J7-J20', '=K7-K20', '=L7-L20'], { bold: true });
-    S.getCell('A24').value = 'Yellow cells: enter from the books / portal. Figures from the books flow from the BOOKS and Input blocks of the GSTR Recon sheet.'; S.getCell('A24').font = { italic: true, size: 9 };
+    irow(20, 'As per GSTR-3B – Table 4A(5) (all other ITC)', ['igst', 'cgst', 'sgst'].map(h => '=' + T('b3', 't4a5', h)));
+    irow(21, any2b ? 'As per GSTR-2B loaded – 4A(5) less credit notes' : 'As per GSTR-2B – 4A(5) less credit notes (load the GSTR-2B or enter)', any2b ? ['igst', 'cgst', 'sgst'].map(h => '=' + G2('b2', h)) : null);
+    irow(22, 'GSTR-3B vs GSTR-2B', ['=J20-J21', '=K20-K21', '=L20-L21'], { bold: true });
+    irow(24, 'ITC as per GSTR-9 Table 8A (portal)', [`='GSTR-9 draft'!D${rowOf['8A']}`, `='GSTR-9 draft'!E${rowOf['8A']}`, `='GSTR-9 draft'!F${rowOf['8A']}`]);
+    S.getCell('A26').value = 'Yellow cells: enter from the books / portal. Figures from the books flow from the BOOKS and Input blocks of the GSTR Recon sheet.'; S.getCell('A26').font = { italic: true, size: 9 };
 
     /* ===== Filing dates ===== */
     const Fd = wb.addWorksheet('Filing dates');
@@ -388,5 +502,5 @@
     return wb;
   }
 
-  root.GstBook = { MONTHS, monthData, checks, filing, build };
+  root.GstBook = { MONTHS, monthData, checks, filing, build, from2B, month2B };
 })(typeof window !== 'undefined' ? window : globalThis);

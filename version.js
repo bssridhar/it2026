@@ -3,9 +3,10 @@
  * Changed with every release; do not edit.
  */
 window.KIT_VERSION = {
-  version: 43,
-  date: "2026-11-29",
+  version: 44,
+  date: "2026-12-04",
   whatsNew: [
+    "GSTR-9 / 9C Working: GSTR-2B Excel files (monthly or quarterly, also in parts) can be loaded with the PDFs – new \"GSTR-2B data\" sheet month-wise (ITC available Part A / B, not available, rule 37A reversal, rejected, taxable values) with GSTR-3B 4A(5) vs GSTR-2B; GSTR Recon shows nil rated / exempted 3.1(c) and GSTR-1 Table 8 with the difference; the GSTR-3B data sheet now has the months down the rows and the tables across.",
     "New tool: AOC-4 and MGT-7 Data Sheet – reads the MCA master data and the signed scans (OCR), checks the figures, gives a data sheet for every field (Excel), pending items for the client, due dates, and the attachment PDFs made from the signed scans.",
     "DSC Register: Token Sl No (the number on the key tag) – read from \"Sl No\" in the Excel import, shown as a bold boxed number in the tag colour between DSC holder and Valid till, next free number for a new token, duplicates flagged, sort by token; Yellow / Red and other standard tag colours shown in their colour.",
     "Case files: if the tool kit server running on the main computer is older than the tool kit files, Save downloads a copy (as before) instead of failing; the message says how to restart the server.",

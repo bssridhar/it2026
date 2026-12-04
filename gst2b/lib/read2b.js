@@ -223,7 +223,7 @@
   }
 
   function infoFromName(name) {
-    const m = /(\d{2})(\d{4})_(\d{2}[0-9A-Z]{13})_GSTR-?2B_(\d{2})(\d{2})(\d{4})(?:_(\d+))?/i.exec(name || '');
+    const m = /(\d{2})(\d{4})_(\d{2}[0-9A-Z]{13})_GSTR-?2BQ?_(\d{2})(\d{2})(\d{4})(?:_(\d+))?/i.exec(name || '');
     if (!m || +m[1] < 1 || +m[1] > 12) return null;
     const mo = +m[1], y = +m[2], fy0 = mo >= 4 ? y : y - 1;
     return { gstin: m[3].toUpperCase(), period: MONTHS[mo - 1], fy: `${fy0}-${String(fy0 + 1).slice(2)}`, generated: `${m[4]}/${m[5]}/${m[6]}`, part: m[7] ? +m[7] : null };

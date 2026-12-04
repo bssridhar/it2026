@@ -145,7 +145,7 @@ window.HOME_CONFIG = {
       category: "GST",
       path: "gst9/index.html",
       status: "available",
-      description: "Reads the GSTR-1 and GSTR-3B PDFs for the year (any number of months) and prepares the GSTR reconciliation working with formulas, month-wise data, a GSTR-9 draft (Tables 4 to 9), books-vs-returns summary for 9C, filing dates and checks.",
+      description: "Reads the GSTR-1 and GSTR-3B PDFs and the GSTR-2B Excel files (monthly or quarterly) for the year and prepares the GSTR reconciliation working with formulas, month-wise data (3B, GSTR-1, 2B), a GSTR-9 draft (Tables 4 to 9), books-vs-returns summary for 9C, filing dates and checks.",
       added: "2026-11-13"
     },
     {
