@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* shows a clear message if the "shared" folder is not next to this tool's folder */
+window.addEventListener('error', function (e) { var s = e.target; if (!s || s.tagName !== 'SCRIPT' || !/\/shared\//.test(s.src) || window.__sharedMissing) return; window.__sharedMissing = true;
+  var show = function () { var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:sticky;top:0;z-index:99;background:#a32020;color:#fff;padding:12px 16px;font:15px/1.4 system-ui,sans-serif';
+    d.innerHTML = '<b>Part of the tool kit is missing.</b> This tool needs the <b>shared</b> folder of the tool kit next to its own folder. Copy the whole tool kit folder (with <b>shared</b>, <b>index.html</b> and <b>home-config.js</b>) – not only this tool\'s folder – and open it again.';
+    document.body.insertBefore(d, document.body.firstChild); };
+  if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); }, true);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROC Annual Form Review</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1f2733;--muted:#5b6672;--line:#e2e6ea;--brand:#1f3a5f;--accent:#2d6cdf;--field:#fff;--soft:#f7f9fb;
+  --pass:#1a7f46;--pass-bg:#e5f4ea;--fail:#c0392b;--fail-bg:#fbeae8;--query:#9a6a00;--query-bg:#fcf3df;--na:#5b6672;--na-bg:#eceff2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14171c;--card:#1d2128;--ink:#e7e9ee;--muted:#a2a9b7;--line:#343a45;--brand:#2a4a75;--accent:#6ea6ec;--field:#15181d;--soft:#232833;
+  --pass:#8fd6a4;--pass-bg:#16301f;--fail:#f29a9a;--fail-bg:#3b1d1d;--query:#f2c46b;--query-bg:#3a2f12;--na:#a2a9b7;--na-bg:#2a2f38}}
+:root[data-theme="dark"]{--bg:#14171c;--card:#1d2128;--ink:#e7e9ee;--muted:#a2a9b7;--line:#343a45;--brand:#2a4a75;--accent:#6ea6ec;--field:#15181d;--soft:#232833;
+  --pass:#8fd6a4;--pass-bg:#16301f;--fail:#f29a9a;--fail-bg:#3b1d1d;--query:#f2c46b;--query-bg:#3a2f12;--na:#a2a9b7;--na-bg:#2a2f38}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 90px}
+a{color:var(--accent)}
+.home{display:inline-block;margin:0 0 8px;text-decoration:none;font-size:.9rem}
+header.app{background:var(--brand);color:#fff;border-radius:10px;padding:16px 20px}
+header.app h1{margin:0;font-size:20px}
+header.app p{margin:6px 0 0;font-size:12.5px;opacity:.9}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 13px;border-radius:7px;font:inherit;font-size:13px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.spacer{flex:1}
+.note-s{font-size:12px;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
+.panel h2{margin:0 0 12px;font-size:15px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 18px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700}
+.fld input,.fld textarea{border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit;background:var(--field);color:var(--ink)}
+.fld.full{grid-column:1/-1}
+.forms-row{display:flex;flex-wrap:wrap;gap:8px 14px}
+.forms-row label{display:inline-flex;align-items:center;gap:6px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:500}
+.computed{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.computed .c{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.computed .k{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700}
+.computed .v{font-size:14px;font-weight:600;margin-top:3px}
+.computed .sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.summary{display:flex;flex-wrap:wrap;gap:10px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700}
+.chip .n{font-size:16px}.chip .l{font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.chip.pass{background:var(--pass-bg);color:var(--pass)}.chip.fail{background:var(--fail-bg);color:var(--fail)}
+.chip.query{background:var(--query-bg);color:var(--query)}.chip.na{background:var(--na-bg);color:var(--na)}.chip.open{color:var(--muted)}
+.section{margin:16px 0}
+.sec-head{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;background:var(--brand);color:#fff;padding:10px 14px;border-radius:8px}
+.sec-head h3{margin:0;font-size:14px;flex:1}.sec-head .meta{font-size:12px;opacity:.9;font-weight:600}
+.sec-head .tw{transition:transform .15s;font-size:12px}
+.section.collapsed .items{display:none}.section.collapsed .tw{transform:rotate(-90deg)}
+.items{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:11px 13px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.over{border-color:var(--accent)}
+.loaded{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.loaded .f{border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 12px;font-size:12.5px;background:var(--soft)}
+.loaded .f button{border:none;background:none;padding:0 6px;color:var(--fail);font-weight:800}
+.msgs div{font-size:12.5px;margin-top:4px}.m-err{color:var(--fail)}.m-warn{color:var(--query)}.m-ok{color:var(--pass)}
+table.cmp{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:12px}
+table.cmp th,table.cmp td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+table.cmp th{background:var(--soft)}
+table.cmp tr.differ td{background:var(--fail-bg)}
+table.cmp td.bad{background:var(--fail-bg);color:var(--fail);font-weight:700}
+table.cmp.num td:nth-child(n+2):not(:last-child){text-align:right;white-space:nowrap}
+.sfile{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.sfile button{padding:1px 8px}
+#scanOut h3{font-size:14px;margin:16px 0 0}
+#pageTypes summary{cursor:pointer;font-size:13px;margin-top:10px}
+table.cmp tr.differ td:first-child{color:var(--fail);font-weight:700}
+.tw{overflow-x:auto}
+.sugg{margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--soft);font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
+.sugg .st{font-weight:800;font-size:11px;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.sugg .st.PASS{background:var(--pass-bg);color:var(--pass)}.sugg .st.FAIL{background:var(--fail-bg);color:var(--fail)}.sugg .st.QUERY{background:var(--query-bg);color:var(--query)}.sugg .st.NA{background:var(--na-bg);color:var(--na)}
+.sugg .tx{flex:1}.sugg button{padding:2px 10px;font-size:12px}
+.item.st-PASS{border-left-color:var(--pass)}.item.st-FAIL{border-left-color:var(--fail)}.item.st-QUERY{border-left-color:var(--query)}.item.st-NA{border-left-color:var(--na)}
+.top{display:flex;gap:10px;align-items:flex-start}
+.idx{font-size:11.5px;font-weight:800;color:var(--muted);min-width:34px;padding-top:2px}
+.txt{flex:1}
+.sev{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:1px 7px;border-radius:999px;margin-left:8px;vertical-align:middle}
+.sev.must{background:var(--fail-bg);color:var(--fail)}.sev.should{background:var(--query-bg);color:var(--query)}.sev.note{background:var(--na-bg);color:var(--na)}
+.statusbtns{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.sbtn{padding:3px 10px;font-size:12px;font-weight:700;color:var(--muted)}
+.sbtn.active[data-s="PASS"]{background:var(--pass);border-color:var(--pass);color:#fff}
+.sbtn.active[data-s="FAIL"]{background:var(--fail);border-color:var(--fail);color:#fff}
+.sbtn.active[data-s="QUERY"]{background:var(--query);border-color:var(--query);color:#fff}
+.sbtn.active[data-s="NA"]{background:var(--na);border-color:var(--na);color:#fff}
+textarea.note{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit;resize:vertical;min-height:34px;background:var(--field);color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+footer.app{color:var(--muted);font-size:12px;margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);max-width:460px}
+@media print{
+  body{background:#fff;color:#000}
+  .toolbar,.home,.tw,.statusbtns .sbtn:not(.active),.no-print{display:none !important}
+  main{max-width:none;padding:0}
+  header.app{background:#fff;color:#000;border:1px solid #000}
+  .sec-head{background:#eef1f4;color:#000;border:1px solid #ccc}
+  .section.collapsed .items{display:flex !important}
+  .item{break-inside:avoid}
+  .sbtn.active{color:#000 !important;background:#fff !important;border:1px solid #000 !important}
+  textarea.note{border:none;padding:0;min-height:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../index.html">&larr; All tools</a>
+  <header class="app">
+    <h1>ROC Annual Form Review – AOC-4 and MGT-7 / MGT-7A</h1>
+    <p>Pre-filing / pre-upload check of Form AOC-4 (and its variants) and Form MGT-7 / MGT-7A under the Companies Act, 2013. A working aid – it does not replace the responsibility of the signatory, the auditor and the certifying professional.</p>
+  </header>
+
+  <div class="toolbar">
+    <button type="button" class="primary" id="saveCase">Save case file</button>
+    <button type="button" id="openCase">Open case file</button>
+    <input type="file" id="caseFile" accept=".json" hidden>
+    <button type="button" id="printBtn">Print / Save as PDF</button>
+    <span class="spacer"></span>
+    <button type="button" id="newCase">New review</button>
+    <span class="note-s" id="savedNote"></span>
+  </div>
+  <div id="msg" class="note-s"></div>
+
+  <div class="panel">
+    <h2>Case details</h2>
+    <div class="grid">
+      <div class="fld"><label for="f_company">Company name</label><input id="f_company" data-k="company"></div>
+      <div class="fld"><label for="f_cin">CIN</label><input id="f_cin" data-k="cin"></div>
+      <div class="fld full"><label>Form(s) under review</label><div class="forms-row" id="formsRow"></div></div>
+      <div class="fld"><label for="f_fyFrom">Financial year – from</label><input type="date" id="f_fyFrom" data-k="fyFrom"></div>
+      <div class="fld"><label for="f_fyTo">Financial year – to</label><input type="date" id="f_fyTo" data-k="fyTo"></div>
+      <div class="fld"><label for="f_agm">Date of AGM</label><input type="date" id="f_agm" data-k="agmDate"></div>
+      <div class="fld"><label for="f_agmExt">AGM extended to (if any)</label><input type="date" id="f_agmExt" data-k="agmExtDate"></div>
+      <div class="fld"><label for="f_filingAoc4">AOC-4 filed / to be filed on</label><input type="date" id="f_filingAoc4" data-k="filingAoc4"></div>
+      <div class="fld"><label for="f_filingMgt">MGT-7 / 7A filed / to be filed on</label><input type="date" id="f_filingMgt" data-k="filingMgt"></div>
+      <div class="fld"><label for="f_reviewer">Reviewed by</label><input id="f_reviewer" data-k="reviewer"></div>
+      <div class="fld"><label for="f_reviewDate">Date of review</label><input type="date" id="f_reviewDate" data-k="reviewDate"></div>
+      <div class="fld full"><label for="f_relief">Relief / circular relied on (fee-free dates, with the circular number and date)</label><textarea id="f_relief" data-k="reliefNote" rows="2"></textarea></div>
+    </div>
+    <div class="computed" id="computed"></div>
+    <p class="hint">Due dates are worked out from the dates entered: AGM within six months of the end of the financial year (s.96(1); the first AGM within nine months of the end of the first financial year); AOC-4 within 30 days of the AGM (s.137(1)); MGT-7 / MGT-7A within 60 days of the AGM (s.92(4)). A relief circular for the year overrides these – record it above and check the current position before relying on it.</p>
+  </div>
+
+  <div class="panel no-print">
+    <h2>Read the forms (optional)</h2>
+    <div id="drop" class="drop" tabindex="0" role="button"><b>Choose or drop the forms here</b><br><span class="hint">AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 – the PDFs saved from the MCA portal (filed or before filing). Read in this browser only. A scanned copy put here is passed on to "Signed documents" below.</span></div>
+    <input type="file" id="formPdfs" accept=".pdf" multiple hidden>
+    <div id="loaded" class="loaded"></div>
+    <div id="formMsgs" class="msgs"></div>
+    <div id="cmpWrap" class="tw"></div>
+    <div class="toolbar" id="applyBar" style="display:none;margin-bottom:0">
+      <button type="button" class="primary" id="applySugg">Use the suggestions for the items not yet marked</button>
+      <span class="note-s">Each item also shows its suggestion with a "Use" button. Pass is suggested only where the forms settle it; check the rest with the signed documents, minutes and registers.</span>
+    </div>
+  </div>
+
+
+  <div class="panel no-print">
+    <h2>Signed documents – scanned copies (OCR, optional)</h2>
+    <div id="sdrop" class="drop" tabindex="0" role="button"><b>Choose or drop the signed documents here</b><br><span class="hint">The signed financial statements with the auditor's report, the Board's report and the AGM notice – scanned PDFs (one file or several), or PDFs with text. Read in this browser only, by OCR (about 5–10 seconds a page); nothing is uploaded. OCR works when the tool kit is opened from the tool kit server address (http://&lt;main computer&gt;:8080), not from the folder.</span></div>
+    <input type="file" id="scanPdfs" accept=".pdf" multiple hidden>
+    <div id="scanFiles"></div>
+    <div class="toolbar" id="ocrBar" style="display:none;margin:10px 0 0">
+      <button type="button" class="primary" id="ocrRun">Read the scanned pages (OCR)</button>
+      <button type="button" id="ocrStopBtn" hidden>Stop</button>
+      <span class="note-s" id="ocrProg"></span>
+    </div>
+    <details id="pageTypes" style="display:none"><summary>Pages read and what each was taken as – correct the kind of a page here if needed</summary><div id="pageList" class="tw"></div></details>
+    <div id="scanOut"></div>
+    <p class="hint">The figures of the balance sheet and statement of profit and loss (current and previous year) are compared with AOC-4, and the date at the signatures, UDIN, membership number, AGM date in the notice, number of Board meetings and the auditor's opinion are compared with the forms; the differences appear as suggestions in the checklist. To save time, give the pages to read (for example the balance sheet, profit and loss and the auditor's report pages). The text read is kept in the case file; the scanned file itself is not.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Summary</h2>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <div id="checklist"></div>
+
+  <footer class="app">
+    <div id="footLine"></div>
+    <p>Mark each item PASS / FAIL / QUERY / N/A and trace it to a document – do not mark PASS for anything not actually checked. Dates, fees, thresholds and form versions change: check the current position at the time of each review. A draft is kept in this browser; save the case file to keep the review of each company.</p>
+  </footer>
+</main>
+
+<dialog id="askDlg"><h3 id="askTitle" style="margin:0 0 8px"></h3><div id="askBody"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" id="askNo">Cancel</button><button type="button" class="primary" id="askYes">OK</button></div></dialog>
+
+<script src="../shared/pdf.min.js"></script>
+<script src="../shared/pdf.worker.min.js"></script>
+<script src="../shared/ocr/tesseract.min.js"></script>
+<script src="../aocmgt/lib/scan.js"></script>
+<script src="lib/readform.js"></script>
+<script src="lib/scanread.js"></script>
+<script src="lib/autocheck.js"></script>
+<script src="lib/app.js"></script>
+<script src="../shared/casefile.js"></script>
+<script src="../shared/calc.js"></script>
+</body>
+</html>
