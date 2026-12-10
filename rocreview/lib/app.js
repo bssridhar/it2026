@@ -218,6 +218,7 @@ async function runOcr() {
   try {
     await AocScan.ocrPages(scanDocs, todo, (k, n, p) => { $('#ocrProg').textContent = p ? `Reading page ${k + 1} of ${n} (${C.files[p.f].name}, page ${p.n})…${k ? ` about ${Math.round((Date.now() - t0) / k * (n - k) / 1000)} s left` : ''}` : `${n} page(s) read.`; }, () => ocrStop);
     if (ocrStop) $('#ocrProg').textContent = 'Stopped – the pages read so far are kept; "Read" again continues.';
+    else $('#ocrProg').textContent = `${todo.length} page(s) read.`;
   } catch (e) { $('#ocrProg').textContent = location.protocol === 'file:' ? 'Reading the scans (OCR) works only when the tool kit is opened from the tool kit server address (http://<main computer>:8080) – the browser does not allow it for a page opened from the folder. PDFs that have text are read here too.' : 'OCR could not run: ' + (e.message || e); }
   ocrBusy = false; $('#ocrRun').disabled = false; $('#ocrStopBtn').hidden = true; analyseScan();
 }
@@ -237,11 +238,12 @@ function renderScan() {
   $('#pageList').querySelectorAll('[data-pt]').forEach(el => el.onchange = () => { const [f, n] = el.dataset.pt.split('|').map(Number), p = C.pages.find(q => q.f === f && q.n === n); p.userType = el.value; analyseScan(); });
   const R = C.res;
   if (!R) { $('#scanOut').innerHTML = ''; return; }
-  const rows = RocScan.compare(st.forms, R), dt = RocScan.details(R), bad = (R.checks || []).filter(c => !c.ok), A = !!st.forms.aoc4;
-  $('#scanOut').innerHTML = (rows.length ? `<h3>Signed financial statements${A ? ' and AOC-4' : ''}${R.unit > 1 ? ` <span class="note-s">(statement in units of Rs ${R.unit.toLocaleString('en-IN')} – shown in rupees)</span>` : ''}</h3>
+  const rows = RocScan.compare(st.forms, R), UU = RocScan.unitFor(st.forms, R), dt = RocScan.details(R), bad = (R.checks || []).filter(c => !c.ok), A = !!st.forms.aoc4;
+  $('#scanOut').innerHTML = (rows.length ? `<h3>Signed financial statements${A ? ' and AOC-4' : ''}${UU.u > 1 ? ` <span class="note-s">(statement in units of Rs ${UU.u.toLocaleString('en-IN')}${UU.how === 'printed' ? '' : ' – ' + UU.how} – shown in rupees)</span>` : ''}</h3>
     <div class="tw"><table class="cmp num"><thead><tr><th>Item</th><th>Statement – current year</th>${A ? '<th>AOC-4</th>' : ''}<th>Statement – previous year</th>${A ? '<th>AOC-4</th>' : ''}<th>Line read (page)</th></tr></thead><tbody>${
     rows.map(r => `<tr><td>${esc(r.label)}</td><td class="${r.differ[0] ? 'bad' : ''}">${fmtN(r.s[0])}</td>${A ? `<td class="${r.differ[0] ? 'bad' : ''}">${fmtN(r.f[0])}</td>` : ''}<td class="${r.differ[1] ? 'bad' : ''}">${fmtN(r.s[1])}</td>${A ? `<td class="${r.differ[1] ? 'bad' : ''}">${fmtN(r.f[1])}</td>` : ''}<td class="note-s">${esc(r.line.slice(0, 90))} (p. ${r.page})</td></tr>`).join('')}</tbody></table></div>` : '<p class="note-s">No balance sheet / statement of profit and loss figures were found in the pages read – check the kind of each page above.</p>') +
     (bad.length ? `<p class="m-err">Totals that do not add up as read – a figure may be misread; look at the scan: ${bad.map(c => esc(c.what)).join('; ')}.</p>` : (R.checks || []).length ? '<p class="m-ok">The totals read add up.</p>' : '') +
+    ((R.heads || []).length ? `<p class="note-s">Headings read: ${R.heads.map(h => esc(`${h.what} (p. ${h.n}): "${h.line}"`)).join('; ')}</p>` : '') +
     (dt.length ? `<h3>Other details read</h3><table class="cmp"><tbody>${dt.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join('')}</tbody></table>` : '') +
     '<p class="hint">Read by OCR: a digit can be misread. Every difference shown is a point to look at on the signed document, not a finding by itself.</p>';
 }

@@ -40,6 +40,25 @@
     return o.toDataURL('image/png');
   }
 
+  /* pixel width of the scanned image on a page (0 if there is none) – a low-resolution scan (for example 100 dpi, 1-bit)
+     is enlarged a lot for OCR; its blocky edges are then smoothed, which reads digits much better */
+  async function scanWidth(doc, n) {
+    try {
+      const page = await doc.getPage(n), ops = await page.getOperatorList(), O = root.pdfjsLib.OPS; let w = 0;
+      for (let i = 0; i < ops.fnArray.length; i++) {
+        const f = ops.fnArray[i], a = ops.argsArray[i];
+        if (f === O.paintImageXObject) { const img = await new Promise(r => { try { page.objs.get(a[0], r); } catch (e) { r(null); } setTimeout(() => r(null), 3000); }); if (img && img.width) w = Math.max(w, img.width); }
+        else if ((f === O.paintInlineImageXObject || f === O.paintImageMaskXObject) && a[0] && a[0].width) w = Math.max(w, a[0].width);
+      }
+      return w;
+    } catch (e) { return 0; }
+  }
+  function smooth(c, px) {
+    const o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    const g = o.getContext('2d'); g.filter = `blur(${px}px)`; g.drawImage(c, 0, 0);
+    const g2 = c.getContext('2d'); g2.drawImage(o, 0, 0);
+  }
+
   /* ---------- OCR ---------- */
   let worker = null;
   async function getWorker() {
@@ -58,7 +77,8 @@
       if (stop && stop()) break;
       const p = pages[i]; if (p.lines) continue;
       onProgress && onProgress(i, pages.length, p);
-      const c = await render(files[p.f].doc, p.n, OCR_W);
+      const c = await render(files[p.f].doc, p.n, OCR_W), sw = await scanWidth(files[p.f].doc, p.n);
+      if (sw && sw < OCR_W * 0.8) smooth(c, Math.min(2.5, OCR_W / sw - 1));
       const { data } = await w.recognize(c, {}, { text: true, blocks: true });
       const lines = [];
       (data.blocks || []).forEach(bl => (bl.paragraphs || []).forEach(pa => (pa.lines || []).forEach(l => lines.push({ t: l.text.replace(/\s+$/, ''), b: [l.bbox.x0, l.bbox.y0, l.bbox.x1, l.bbox.y1] }))));
@@ -210,8 +230,8 @@
     each(bsP, (p, l, i, L) => {
       const t = l.t, t2 = t + ' ' + ((L[i + 1] || {}).t || '');
       if (/^\W*date\b/i.test(t)) { const d = dateIn(t); if (d) { put('bm_fs_date', d, p, l); put('aud_date', d, p, l); } }
-      let m = t.match(/\b(\d{8}[A-Z0-9]{6}\d{4})\b/); if (m && /udin/i.test(t)) put('aud_udin', m[1], p, l);
-      m = t.match(/\bM\.?\s*No\.?\s*[:.-]?\s*(\d{5,6})\b/i); if (m) put('aud_mno', m[1], p, l);
+      let m = t.match(/\b(\d{8}[A-Z0-9]{6}\d{4})\b/) || t.match(/UDIN\s*[:.-]?\s*([A-Z0-9]{18})\b/i); if (m && /udin/i.test(t)) put('aud_udin', m[1].toUpperCase(), p, l);   // as read – OCR may turn a digit into a letter
+      m = t.match(/\bM\.?\s*No\.?\s*[:.-]?\s*(\d{5,6})\b/i) || (!/\b(DIN|CIN|FRN|Note)\b/i.test(t) && /\b(CA|Partner|Proprietor)\b|^\W*\{?CA/i.test(t) ? t.match(/\bNo\.?\s*[:.-]?\s*(\d{6})\b/i) : null); if (m) put('aud_mno', m[1], p, l);
       m = t2.match(/FRN\s*[-:.]?\s*(?:NO\.?\s*)?(\d{6})\s*([A-Z0-9])/i);   // e.g. 012345S – OCR may read the S as 5
       if (m) put('aud_frn', m[1] + (m[2] === '5' ? 'S' : m[2].toUpperCase()), p, l);
       m = t.match(/\bFor\s+([A-Z][A-Z .&]*?(?:&|AND)\s*CO\.?)/i); if (m && !/private|limited/i.test(m[1])) put('aud_name', m[1].replace(/\s+/g, ' ').trim(), p, l);

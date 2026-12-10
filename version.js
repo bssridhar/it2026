@@ -3,9 +3,11 @@
  * Changed with every release; do not edit.
  */
 window.KIT_VERSION = {
-  version: 47,
+  version: 48,
   date: "2026-12-10",
   whatsNew: [
+    "OCR of low-resolution scans (for example 100 dpi black-and-white) is much more accurate: the scanned page is smoothed before it is read (ROC Annual Form Review and AOC-4 and MGT-7 Data Sheet). The UDIN is shown as read even when a digit is read as a letter, and the auditor's membership number is found when \"M.\" is missing in the scan.",
+    "ROC Annual Form Review – signed documents: the unit of the statements (Rs in '000s, lakhs, crores) is found in the column headings, or worked out from AOC-4; rounding of one unit in a total is allowed; the date in the headings of the balance sheet and the statement of profit and loss is checked against the year end.",
     "ROC Annual Form Review: \"Signed documents\" – add the signed financial statements with the auditor's report, the Board's report and the AGM notice (scanned PDFs read by OCR, or PDFs with text). The balance sheet and profit and loss figures (current and previous year) are compared with AOC-4, the totals are checked, and the date at the signatures, signing DINs, UDIN, membership number, AGM date in the notice, number of Board meetings, auditor's opinion and CARO are compared with the forms – the differences appear in the checklist suggestions. Choose the pages to read to save time; the kind of each page can be corrected. OCR works when the tool kit is opened from the tool kit server address.",
     "AOC-4 and MGT-7 Data Sheet: figures read by OCR – a grouping comma read as a dot (4.10,000) is now taken correctly, and the heading \"Statement of profit and loss for the year ended …\" is no longer taken as the profit for the year.",
     "ROC Annual Form Review: \"Read the forms\" – choose or drop the AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 PDFs saved from the MCA portal (read in the browser only). Key figures are compared across the forms (CIN, name, AGM date, capital, members, turnover, net worth, Board meetings, directors, authorising resolution – differences in red), the case details are filled in, and each checklist item gets a suggestion from the forms with the reason (Use, or Apply to all unmarked items). The forms read are kept in the case file. Scanned copies cannot be read here.",
