@@ -3,9 +3,10 @@
  * Changed with every release; do not edit.
  */
 window.KIT_VERSION = {
-  version: 44,
-  date: "2026-12-04",
+  version: 45,
+  date: "2026-12-10",
   whatsNew: [
+    "New tool: ROC Annual Form Review (Company Law and Audit) – pre-filing checklist for AOC-4 and MGT-7 / MGT-7A with Pass / Fail / Query / N/A and observations, due dates from the AGM date, summary and print; case file per company (files saved from the earlier stand-alone review page open too).",
     "GSTR-9 / 9C Working: GSTR-2B Excel files (monthly or quarterly, also in parts) can be loaded with the PDFs – new \"GSTR-2B data\" sheet month-wise (ITC available Part A / B, not available, rule 37A reversal, rejected, taxable values) with GSTR-3B 4A(5) vs GSTR-2B; GSTR Recon shows nil rated / exempted 3.1(c) and GSTR-1 Table 8 with the difference; the GSTR-3B data sheet now has the months down the rows and the tables across.",
     "New tool: AOC-4 and MGT-7 Data Sheet – reads the MCA master data and the signed scans (OCR), checks the figures, gives a data sheet for every field (Excel), pending items for the client, due dates, and the attachment PDFs made from the signed scans.",
     "DSC Register: Token Sl No (the number on the key tag) – read from \"Sl No\" in the Excel import, shown as a bold boxed number in the tag colour between DSC holder and Valid till, next free number for a new token, duplicates flagged, sort by token; Yellow / Red and other standard tag colours shown in their colour.",

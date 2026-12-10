@@ -167,6 +167,15 @@ window.HOME_CONFIG = {
       added: "2026-11-29"
     },
     {
+      id: "rocreview",
+      title: "ROC Annual Form Review – AOC-4 and MGT-7 / 7A",
+      category: "Company Law and Audit",
+      path: "rocreview/index.html",
+      status: "available",
+      description: "Pre-filing review of AOC-4 (and variants) and MGT-7 / MGT-7A: checklist of form and timing, AOC-4, MGT-7 / 7A and cross-checks, each marked Pass / Fail / Query / N/A with the observation; due dates from the AGM date; summary; print / PDF; case file per company.",
+      added: "2026-12-10"
+    },
+    {
       id: "depn",
       title: "Depreciation – Schedule II (Companies Act)",
       category: "Company Law and Audit",
