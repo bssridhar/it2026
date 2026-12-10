@@ -67,10 +67,12 @@ const LS = 'rocreview-draft-v1';
 
 const blank = () => ({ kind: 'roc-review', version: 1,
   caseInfo: { company: '', cin: '', forms: [], fyFrom: '', fyTo: '', agmDate: '', agmExtDate: '', filingAoc4: '', filingMgt: '', reviewer: '', reviewDate: '', reliefNote: '' },
-  items: {} });
+  items: {}, forms: { aoc4: null, mgt: null, br: [], aoc2: null } });
 const norm = d => { const s = blank(); s.caseInfo = Object.assign(s.caseInfo, d.caseInfo || {}); if (!Array.isArray(s.caseInfo.forms)) s.caseInfo.forms = [];
+  const F = d.forms || {}; s.forms = { aoc4: F.aoc4 || null, mgt: F.mgt || null, br: Array.isArray(F.br) ? F.br : [], aoc2: F.aoc2 || null };
   Object.entries(d.items || {}).forEach(([k, v]) => { if (v && typeof v === 'object') s.items[k] = { status: ['PASS', 'FAIL', 'QUERY', 'NA'].includes(v.status) ? v.status : '', note: String(v.note || '') }; }); return s; };
 let st = blank();
+let sugg = {};
 try { const v = JSON.parse(localStorage.getItem(LS) || 'null'); if (v && v.caseInfo) st = norm(v); } catch (e) { /* no draft */ }
 let timer = null;
 const save = () => { timer = null; try { localStorage.setItem(LS, JSON.stringify(st)); $('#savedNote').textContent = 'Draft kept in this browser ' + new Date().toLocaleTimeString(); } catch (e) { $('#savedNote').textContent = 'The draft could not be kept in this browser – save the case file.'; } };
@@ -107,13 +109,13 @@ const cls = s => s ? 'st-' + s : '';
 function renderChecklist() {
   $('#checklist').innerHTML = SECTIONS.map(sec => `<div class="section" data-id="${sec.id}"><div class="sec-head"><span class="tw">▼</span><h3>${esc(sec.title)}</h3><span class="meta" id="meta-${sec.id}"></span></div><div class="items">${
     sec.items.map(([id, sev, t]) => { const cur = st.items[id] || {}; return `<div class="item ${cls(cur.status)}" data-id="${id}"><div class="top"><div class="idx">${id}</div><div class="txt"><div class="q">${esc(t)} <span class="sev ${sev}">${sev}</span></div><div class="statusbtns">${
-      STATUSES.map(([v, l]) => `<button type="button" class="sbtn${cur.status === v ? ' active' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div></div><textarea class="note" placeholder="Observation – what the form says vs the source document, correction required…">${esc(cur.note || '')}</textarea></div>`; }).join('')}</div></div>`).join('');
+      STATUSES.map(([v, l]) => `<button type="button" class="sbtn${cur.status === v ? ' active' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div></div><div class="sugg-slot"></div><textarea class="note" placeholder="Observation – what the form says vs the source document, correction required…">${esc(cur.note || '')}</textarea></div>`; }).join('')}</div></div>`).join('');
   document.querySelectorAll('.sec-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('collapsed'));
   document.querySelectorAll('.item').forEach(box => { const id = box.dataset.id;
     box.querySelectorAll('.sbtn').forEach(b => b.onclick = () => { const c = st.items[id] = st.items[id] || { status: '', note: '' }; c.status = c.status === b.dataset.s ? '' : b.dataset.s;
       box.className = 'item ' + cls(c.status); box.querySelectorAll('.sbtn').forEach(x => x.classList.toggle('active', x.dataset.s === c.status)); updateSummary(); later(); });
     box.querySelector('textarea').oninput = e => { const c = st.items[id] = st.items[id] || { status: '', note: '' }; c.note = e.target.value; later(); }; });
-  updateSummary();
+  showSugg(); updateSummary();
 }
 function updateSummary() {
   const n = { PASS: 0, FAIL: 0, QUERY: 0, NA: 0, open: 0 }; let total = 0;
@@ -123,7 +125,65 @@ function updateSummary() {
   const c = st.caseInfo;
   $('#footLine').innerHTML = `<b>${esc(c.company || '(company not entered)')}</b> – ${c.fyFrom ? dmy(parse(c.fyFrom)) : '?'} to ${c.fyTo ? dmy(parse(c.fyTo)) : '?'} · ${total} checks · ${n.FAIL} fail, ${n.QUERY} query, ${n.PASS} pass, ${n.NA} N/A, ${n.open} not set.`;
 }
-const refresh = () => { renderForms(); bindInputs(); computeDates(); renderChecklist(); };
+/* ---------- forms read from the PDFs ---------- */
+const LABEL = { 'AOC-4': 'AOC-4', 'AOC-4 CFS': 'AOC-4 CFS', 'AOC-4 XBRL': 'AOC-4 XBRL', 'MGT-7': 'MGT-7', 'MGT-7A': 'MGT-7A', BR: 'Extract of Board\'s Report', 'AOC-2': 'AOC-2' };
+const STL = { PASS: 'PASS', FAIL: 'FAIL', QUERY: 'QUERY', NA: 'N/A' };
+function anyForm() { const F = st.forms; return !!(F.aoc4 || F.mgt || F.aoc2 || F.br.length); }
+function showSugg() {
+  sugg = anyForm() ? RocCheck.suggest(st.forms) : {};
+  document.querySelectorAll('.item').forEach(box => { const id = box.dataset.id, x = sugg[id], slot = box.querySelector('.sugg-slot');
+    slot.innerHTML = x ? `<div class="sugg"><span class="st ${x.status}">${STL[x.status] || x.status}</span><span class="tx">From the forms: ${esc(x.note)}</span><button type="button" class="no-print" data-use="${id}">Use</button></div>` : '';
+    const b = slot.querySelector('[data-use]'); if (b) b.onclick = () => { use(id); renderChecklist(); save(); }; });
+}
+function use(id) { const x = sugg[id]; if (!x) return; const c = st.items[id] = st.items[id] || { status: '', note: '' };
+  c.status = x.status; if (!c.note.includes(x.note)) c.note = c.note ? c.note + '\n' + x.note : x.note; }
+function renderForms2() {
+  const F = st.forms, list = [];
+  if (F.aoc4) list.push(['aoc4', F.aoc4]); if (F.mgt) list.push(['mgt', F.mgt]); F.br.forEach((b, i) => list.push(['br|' + i, b])); if (F.aoc2) list.push(['aoc2', F.aoc2]);
+  $('#loaded').innerHTML = list.map(([k, x]) => `<span class="f">${esc(LABEL[x.type] || x.type)}${x.f.srn ? ' · SRN ' + esc(x.f.srn) : ''} – ${esc(x.file)}<button type="button" data-rmf="${k}" title="Remove">✕</button></span>`).join('');
+  $('#loaded').querySelectorAll('[data-rmf]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.rmf.split('|'); if (k === 'br') st.forms.br.splice(+i, 1); else st.forms[k] = null; save(); renderForms2(); showSugg(); });
+  if (!list.length) { $('#cmpWrap').innerHTML = ''; $('#applyBar').style.display = 'none'; return; }
+  const rows = RocCheck.table(st.forms);
+  $('#cmpWrap').innerHTML = `<table class="cmp"><thead><tr><th>Read from the forms</th><th>AOC-4</th><th>${esc((F.mgt && F.mgt.type) || 'MGT-7 / 7A')}</th><th>Board's report extract</th><th>AOC-2</th></tr></thead><tbody>${
+    rows.map(r => `<tr class="${r.differ ? 'differ' : ''}"><td>${esc(r.label)}</td>${r.vals.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hint">Rows in red: the forms do not agree.</p>`;
+  $('#applyBar').style.display = '';
+}
+async function readForms(files) {
+  const msgs = [];
+  for (const f of files) {
+    if (!/\.pdf$/i.test(f.name)) { msgs.push(['err', `${f.name}: not a PDF.`]); continue; }
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
+      const r = RocForm.parse(await RocForm.items(pdf));
+      if (!r.type) { msgs.push(['err', `${f.name}: ${r.error}.`]); continue; }
+      const x = { file: f.name, type: r.type, ref: r.ref, f: r.f };
+      const cin = st.forms.aoc4 ? st.forms.aoc4.f.cin : st.forms.mgt ? st.forms.mgt.f.cin : '';
+      if (cin && r.f.cin && r.f.cin !== cin) { msgs.push(['err', `${f.name}: CIN ${r.f.cin} differs from ${cin} – not loaded (start a new review for another company).`]); continue; }
+      let old = null;
+      if (r.type.startsWith('AOC-4')) { old = st.forms.aoc4; st.forms.aoc4 = x; }
+      else if (r.type.startsWith('MGT')) { old = st.forms.mgt; st.forms.mgt = x; }
+      else if (r.type === 'AOC-2') { old = st.forms.aoc2; st.forms.aoc2 = x; }
+      else { const i = st.forms.br.findIndex(b => b.ref && b.ref === x.ref); if (i >= 0) { old = st.forms.br[i]; st.forms.br[i] = x; } else st.forms.br.push(x); }
+      msgs.push(['ok', `${f.name}: ${LABEL[r.type] || r.type} read (${r.pages} pages)${old ? ' – replaced the one loaded earlier' : ''}.`]);
+    } catch (e) { msgs.push(['err', `${f.name}: could not be read (${e.message || e}).`]); }
+  }
+  // case details: fill what is blank
+  const ci = RocCheck.caseInfo(st.forms);
+  ['company', 'cin', 'fyFrom', 'fyTo', 'agmDate', 'filingAoc4', 'filingMgt'].forEach(k => { if (!st.caseInfo[k] && ci[k]) st.caseInfo[k] = ci[k]; });
+  ci.forms.forEach(fm => { if (!st.caseInfo.forms.includes(fm)) st.caseInfo.forms.push(fm); });
+  save(); refresh();
+  $('#formMsgs').innerHTML = msgs.map(([k, t]) => `<div class="m-${k}">${esc(t)}</div>`).join('');
+}
+const drop = $('#drop');
+drop.onclick = () => $('#formPdfs').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#formPdfs').click(); } };
+$('#formPdfs').onchange = e => { const f = Array.from(e.target.files); e.target.value = ''; if (f.length) { $('#formMsgs').innerHTML = `<div>Reading ${f.length} file(s)…</div>`; readForms(f); } };
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = Array.from(e.dataTransfer.files || []); if (f.length) { $('#formMsgs').innerHTML = `<div>Reading ${f.length} file(s)…</div>`; readForms(f); } });
+$('#applySugg').onclick = () => { let n = 0; Object.keys(sugg).forEach(id => { if (!(st.items[id] && st.items[id].status)) { use(id); n++; } }); save(); renderChecklist(); $('#formMsgs').innerHTML = `<div class="m-ok">${n} item(s) marked from the suggestions. Items you had already marked were not changed.</div>`; };
+
+const refresh = () => { renderForms(); bindInputs(); computeDates(); renderChecklist(); renderForms2(); };
 
 /* ---------- case files (also opens a file exported from the earlier stand-alone review tool) ---------- */
 const slug = s => String(s || 'company').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'company';
@@ -138,6 +198,6 @@ function ask(title, text) { return new Promise(done => { $('#askTitle').textCont
   $('#askYes').onclick = () => end(true); $('#askNo').onclick = () => end(false); dl.oncancel = () => done(false); dl.showModal(); }); }
 $('#newCase').onclick = async () => { if (await ask('New review?', 'The review on this screen will be cleared. Save the case file first if you need it.')) { st = blank(); save(); refresh(); $('#msg').textContent = ''; } };
 
-window.RocReview = { state: () => st, SECTIONS };
+window.RocReview = { state: () => st, SECTIONS, suggestions: () => sugg };
 refresh();
 })();

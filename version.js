@@ -3,9 +3,10 @@
  * Changed with every release; do not edit.
  */
 window.KIT_VERSION = {
-  version: 45,
+  version: 46,
   date: "2026-12-10",
   whatsNew: [
+    "ROC Annual Form Review: \"Read the forms\" – choose or drop the AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 PDFs saved from the MCA portal (read in the browser only). Key figures are compared across the forms (CIN, name, AGM date, capital, members, turnover, net worth, Board meetings, directors, authorising resolution – differences in red), the case details are filled in, and each checklist item gets a suggestion from the forms with the reason (Use, or Apply to all unmarked items). The forms read are kept in the case file. Scanned copies cannot be read here.",
     "New tool: ROC Annual Form Review (Company Law and Audit) – pre-filing checklist for AOC-4 and MGT-7 / MGT-7A with Pass / Fail / Query / N/A and observations, due dates from the AGM date, summary and print; case file per company (files saved from the earlier stand-alone review page open too).",
     "GSTR-9 / 9C Working: GSTR-2B Excel files (monthly or quarterly, also in parts) can be loaded with the PDFs – new \"GSTR-2B data\" sheet month-wise (ITC available Part A / B, not available, rule 37A reversal, rejected, taxable values) with GSTR-3B 4A(5) vs GSTR-2B; GSTR Recon shows nil rated / exempted 3.1(c) and GSTR-1 Table 8 with the difference; the GSTR-3B data sheet now has the months down the rows and the tables across.",
     "New tool: AOC-4 and MGT-7 Data Sheet – reads the MCA master data and the signed scans (OCR), checks the figures, gives a data sheet for every field (Excel), pending items for the client, due dates, and the attachment PDFs made from the signed scans.",
