@@ -172,7 +172,7 @@ window.HOME_CONFIG = {
       category: "Company Law and Audit",
       path: "rocreview/index.html",
       status: "available",
-      description: "Pre-filing review of AOC-4 (and variants) and MGT-7 / MGT-7A: checklist of form and timing, AOC-4, MGT-7 / 7A and cross-checks, each marked Pass / Fail / Query / N/A with the observation; due dates from the AGM date; summary; print / PDF; case file per company. Reads the AOC-4, MGT-7 / 7A, Extract of Board's Report and AOC-2 PDFs (text PDFs from the MCA portal) – figures compared across the forms and a suggested status for each item.",
+      description: "Pre-filing review of AOC-4 (and variants) and MGT-7 / MGT-7A: checklist of form and timing, AOC-4, MGT-7 / 7A and cross-checks, each marked Pass / Fail / Query / N/A with the observation; due dates from the AGM date; summary; print / PDF; case file per company. Reads the AOC-4, MGT-7 / 7A, Extract of Board's Report and AOC-2 PDFs (text PDFs from the MCA portal) – figures compared across the forms and a suggested status for each item; the signed financial statements, auditor's report, Board's report and notice (scanned – read by OCR – or with text) compared with AOC-4 and the forms.",
       added: "2026-12-10"
     },
     {

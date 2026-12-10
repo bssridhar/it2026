@@ -67,9 +67,10 @@ const LS = 'rocreview-draft-v1';
 
 const blank = () => ({ kind: 'roc-review', version: 1,
   caseInfo: { company: '', cin: '', forms: [], fyFrom: '', fyTo: '', agmDate: '', agmExtDate: '', filingAoc4: '', filingMgt: '', reviewer: '', reviewDate: '', reliefNote: '' },
-  items: {}, forms: { aoc4: null, mgt: null, br: [], aoc2: null } });
+  items: {}, forms: { aoc4: null, mgt: null, br: [], aoc2: null }, scan: { files: [], pages: [], res: null } });
 const norm = d => { const s = blank(); s.caseInfo = Object.assign(s.caseInfo, d.caseInfo || {}); if (!Array.isArray(s.caseInfo.forms)) s.caseInfo.forms = [];
   const F = d.forms || {}; s.forms = { aoc4: F.aoc4 || null, mgt: F.mgt || null, br: Array.isArray(F.br) ? F.br : [], aoc2: F.aoc2 || null };
+  const C = d.scan || {}; s.scan = { files: Array.isArray(C.files) ? C.files : [], pages: Array.isArray(C.pages) ? C.pages : [], res: C.res || null };
   Object.entries(d.items || {}).forEach(([k, v]) => { if (v && typeof v === 'object') s.items[k] = { status: ['PASS', 'FAIL', 'QUERY', 'NA'].includes(v.status) ? v.status : '', note: String(v.note || '') }; }); return s; };
 let st = blank();
 let sugg = {};
@@ -129,10 +130,15 @@ function updateSummary() {
 const LABEL = { 'AOC-4': 'AOC-4', 'AOC-4 CFS': 'AOC-4 CFS', 'AOC-4 XBRL': 'AOC-4 XBRL', 'MGT-7': 'MGT-7', 'MGT-7A': 'MGT-7A', BR: 'Extract of Board\'s Report', 'AOC-2': 'AOC-2' };
 const STL = { PASS: 'PASS', FAIL: 'FAIL', QUERY: 'QUERY', NA: 'N/A' };
 function anyForm() { const F = st.forms; return !!(F.aoc4 || F.mgt || F.aoc2 || F.br.length); }
+const anyInput = () => anyForm() || !!st.scan.res;
 function showSugg() {
   sugg = anyForm() ? RocCheck.suggest(st.forms) : {};
+  if (st.scan.res && window.RocScan) { const R = { FAIL: 3, QUERY: 2, PASS: 1, NA: 0 };
+    Object.entries(RocScan.suggest(st.forms, st.scan.res)).forEach(([id, x]) => { const o = sugg[id];
+      if (!o) sugg[id] = { status: x.status === 'INFO' ? 'QUERY' : x.status, note: x.note };
+      else sugg[id] = { status: x.status !== 'INFO' && R[x.status] > R[o.status] ? x.status : o.status, note: o.note + ' ' + x.note }; }); }
   document.querySelectorAll('.item').forEach(box => { const id = box.dataset.id, x = sugg[id], slot = box.querySelector('.sugg-slot');
-    slot.innerHTML = x ? `<div class="sugg"><span class="st ${x.status}">${STL[x.status] || x.status}</span><span class="tx">From the forms: ${esc(x.note)}</span><button type="button" class="no-print" data-use="${id}">Use</button></div>` : '';
+    slot.innerHTML = x ? `<div class="sugg"><span class="st ${x.status}">${STL[x.status] || x.status}</span><span class="tx">Suggested: ${esc(x.note)}</span><button type="button" class="no-print" data-use="${id}">Use</button></div>` : '';
     const b = slot.querySelector('[data-use]'); if (b) b.onclick = () => { use(id); renderChecklist(); save(); }; });
 }
 function use(id) { const x = sugg[id]; if (!x) return; const c = st.items[id] = st.items[id] || { status: '', note: '' };
@@ -142,7 +148,7 @@ function renderForms2() {
   if (F.aoc4) list.push(['aoc4', F.aoc4]); if (F.mgt) list.push(['mgt', F.mgt]); F.br.forEach((b, i) => list.push(['br|' + i, b])); if (F.aoc2) list.push(['aoc2', F.aoc2]);
   $('#loaded').innerHTML = list.map(([k, x]) => `<span class="f">${esc(LABEL[x.type] || x.type)}${x.f.srn ? ' · SRN ' + esc(x.f.srn) : ''} – ${esc(x.file)}<button type="button" data-rmf="${k}" title="Remove">✕</button></span>`).join('');
   $('#loaded').querySelectorAll('[data-rmf]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.rmf.split('|'); if (k === 'br') st.forms.br.splice(+i, 1); else st.forms[k] = null; save(); renderForms2(); showSugg(); });
-  if (!list.length) { $('#cmpWrap').innerHTML = ''; $('#applyBar').style.display = 'none'; return; }
+  if (!list.length) { $('#cmpWrap').innerHTML = ''; $('#applyBar').style.display = anyInput() ? '' : 'none'; return; }
   const rows = RocCheck.table(st.forms);
   $('#cmpWrap').innerHTML = `<table class="cmp"><thead><tr><th>Read from the forms</th><th>AOC-4</th><th>${esc((F.mgt && F.mgt.type) || 'MGT-7 / 7A')}</th><th>Board's report extract</th><th>AOC-2</th></tr></thead><tbody>${
     rows.map(r => `<tr class="${r.differ ? 'differ' : ''}"><td>${esc(r.label)}</td>${r.vals.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hint">Rows in red: the forms do not agree.</p>`;
@@ -155,7 +161,7 @@ async function readForms(files) {
     try {
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
       const r = RocForm.parse(await RocForm.items(pdf));
-      if (!r.type) { msgs.push(['err', `${f.name}: ${r.error}.`]); continue; }
+      if (!r.type) { const m = await addScan(f); msgs.push(['ok', `${f.name}: not an MCA form – ${m}`]); continue; }
       const x = { file: f.name, type: r.type, ref: r.ref, f: r.f };
       const cin = st.forms.aoc4 ? st.forms.aoc4.f.cin : st.forms.mgt ? st.forms.mgt.f.cin : '';
       if (cin && r.f.cin && r.f.cin !== cin) { msgs.push(['err', `${f.name}: CIN ${r.f.cin} differs from ${cin} – not loaded (start a new review for another company).`]); continue; }
@@ -183,7 +189,75 @@ $('#formPdfs').onchange = e => { const f = Array.from(e.target.files); e.target.
 drop.addEventListener('drop', e => { const f = Array.from(e.dataTransfer.files || []); if (f.length) { $('#formMsgs').innerHTML = `<div>Reading ${f.length} file(s)…</div>`; readForms(f); } });
 $('#applySugg').onclick = () => { let n = 0; Object.keys(sugg).forEach(id => { if (!(st.items[id] && st.items[id].status)) { use(id); n++; } }); save(); renderChecklist(); $('#formMsgs').innerHTML = `<div class="m-ok">${n} item(s) marked from the suggestions. Items you had already marked were not changed.</div>`; };
 
-const refresh = () => { renderForms(); bindInputs(); computeDates(); renderChecklist(); renderForms2(); };
+/* ---------- signed documents: scanned copies read by OCR ---------- */
+const scanDocs = [];   // pdf.js documents of the files added in this session (not kept in the case file)
+let ocrStop = false, ocrBusy = false;
+async function addScan(file) {
+  if (!window.AocScan || !window.RocScan) return 'the OCR files are missing.';
+  const o = await AocScan.open(file), C = st.scan;
+  let i = C.files.findIndex(x => x.name === file.name && x.pages === o.n);
+  const text = await RocScan.hasText(o.doc);
+  if (i < 0) { i = C.files.length; C.files.push({ name: file.name, pages: o.n, kind: text ? 'text' : 'scan', range: '' }); }
+  scanDocs[i] = o;
+  if (text) { for (let n = 1; n <= o.n; n++) { let p = C.pages.find(q => q.f === i && q.n === n); if (!p) { p = { f: i, n }; C.pages.push(p); } p.lines = await RocScan.textLines(o.doc, n); }
+    analyseScan(); return `added under "Signed documents" and read from its text (${o.n} pages).`; }
+  save(); renderScan(); return `scanned copy (${o.n} pages) – added under "Signed documents"; press "Read the scanned pages (OCR)".`;
+}
+function pagesIn(range, max) {
+  if (!String(range || '').trim()) return Array.from({ length: max }, (_, k) => k + 1);
+  const out = new Set(); String(range).split(/[,\s]+/).forEach(t => { const m = /^(\d+)(?:-(\d+))?$/.exec(t); if (!m) return; const a = +m[1], b = m[2] ? +m[2] : a; for (let n = Math.max(1, a); n <= Math.min(max, b); n++) out.add(n); });
+  return [...out].sort((a, b) => a - b);
+}
+function analyseScan() { const C = st.scan; C.pages.sort((a, b) => a.f - b.f || a.n - b.n); C.res = C.pages.some(p => p.lines && p.lines.length) ? RocScan.analyse(C.pages) : null; save(); renderScan(); showSugg(); renderForms2(); }
+async function runOcr() {
+  if (ocrBusy) return; const C = st.scan, todo = [], gone = [];
+  C.files.forEach((x, i) => { if (x.kind !== 'scan') return; if (!scanDocs[i]) { gone.push(x.name); return; }
+    pagesIn(x.range, x.pages).forEach(n => { let p = C.pages.find(q => q.f === i && q.n === n); if (!p) { p = { f: i, n }; C.pages.push(p); } if (!p.lines) todo.push(p); }); });
+  if (!todo.length) { $('#ocrProg').textContent = gone.length ? `Nothing to read here – add ${gone.join(', ')} again to read more of its pages.` : 'All the pages chosen are already read.'; return; }
+  ocrBusy = true; ocrStop = false; $('#ocrRun').disabled = true; $('#ocrStopBtn').hidden = false; const t0 = Date.now();
+  try {
+    await AocScan.ocrPages(scanDocs, todo, (k, n, p) => { $('#ocrProg').textContent = p ? `Reading page ${k + 1} of ${n} (${C.files[p.f].name}, page ${p.n})…${k ? ` about ${Math.round((Date.now() - t0) / k * (n - k) / 1000)} s left` : ''}` : `${n} page(s) read.`; }, () => ocrStop);
+    if (ocrStop) $('#ocrProg').textContent = 'Stopped – the pages read so far are kept; "Read" again continues.';
+  } catch (e) { $('#ocrProg').textContent = location.protocol === 'file:' ? 'Reading the scans (OCR) works only when the tool kit is opened from the tool kit server address (http://<main computer>:8080) – the browser does not allow it for a page opened from the folder. PDFs that have text are read here too.' : 'OCR could not run: ' + (e.message || e); }
+  ocrBusy = false; $('#ocrRun').disabled = false; $('#ocrStopBtn').hidden = true; analyseScan();
+}
+function renderScan() {
+  const C = st.scan, T = (window.AocScan && AocScan.TYPES) || {};
+  $('#scanFiles').innerHTML = C.files.map((x, i) => { const read = C.pages.filter(p => p.f === i && p.lines).length;
+    return `<div class="sfile"><b>${esc(x.name)}</b> <span class="note-s">${x.pages} page(s) · ${x.kind === 'text' ? 'read from its text' : 'scanned'} · ${read} read${scanDocs[i] ? '' : ' · <i>add the file again to read more pages</i>'}</span>
+      ${x.kind === 'scan' ? `<label class="note-s">Pages to read <input data-range="${i}" value="${esc(x.range || '')}" placeholder="all, or e.g. 1-8, 12" size="14"></label>` : ''}
+      <button type="button" data-rms="${i}" title="Remove">✕</button></div>`; }).join('');
+  $('#scanFiles').querySelectorAll('[data-range]').forEach(el => el.onchange = () => { C.files[+el.dataset.range].range = el.value.trim(); save(); });
+  $('#scanFiles').querySelectorAll('[data-rms]').forEach(b => b.onclick = () => { const i = +b.dataset.rms; C.files.splice(i, 1); scanDocs.splice(i, 1);
+    C.pages = C.pages.filter(p => p.f !== i).map(p => (p.f > i && p.f--, p)); analyseScan(); });
+  $('#ocrBar').style.display = C.files.length ? '' : 'none';
+  const read = C.pages.filter(p => p.lines);
+  $('#pageTypes').style.display = read.length ? '' : 'none';
+  $('#pageList').innerHTML = read.length ? `<table class="cmp"><thead><tr><th>File</th><th>Page</th><th>Read as</th><th>First lines</th></tr></thead><tbody>${read.map(p => `<tr><td>${esc((C.files[p.f] || {}).name || '')}</td><td>${p.n}</td><td><select data-pt="${p.f}|${p.n}">${Object.entries(T).map(([k, l]) => `<option value="${k}"${(p.userType || p.type) === k ? ' selected' : ''}>${esc(l.split(' (')[0])}</option>`).join('')}</select></td><td class="note-s">${esc(p.lines.slice(0, 3).map(l => l.t).join(' · ').slice(0, 140))}</td></tr>`).join('')}</tbody></table>` : '';
+  $('#pageList').querySelectorAll('[data-pt]').forEach(el => el.onchange = () => { const [f, n] = el.dataset.pt.split('|').map(Number), p = C.pages.find(q => q.f === f && q.n === n); p.userType = el.value; analyseScan(); });
+  const R = C.res;
+  if (!R) { $('#scanOut').innerHTML = ''; return; }
+  const rows = RocScan.compare(st.forms, R), dt = RocScan.details(R), bad = (R.checks || []).filter(c => !c.ok), A = !!st.forms.aoc4;
+  $('#scanOut').innerHTML = (rows.length ? `<h3>Signed financial statements${A ? ' and AOC-4' : ''}${R.unit > 1 ? ` <span class="note-s">(statement in units of Rs ${R.unit.toLocaleString('en-IN')} – shown in rupees)</span>` : ''}</h3>
+    <div class="tw"><table class="cmp num"><thead><tr><th>Item</th><th>Statement – current year</th>${A ? '<th>AOC-4</th>' : ''}<th>Statement – previous year</th>${A ? '<th>AOC-4</th>' : ''}<th>Line read (page)</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td>${esc(r.label)}</td><td class="${r.differ[0] ? 'bad' : ''}">${fmtN(r.s[0])}</td>${A ? `<td class="${r.differ[0] ? 'bad' : ''}">${fmtN(r.f[0])}</td>` : ''}<td class="${r.differ[1] ? 'bad' : ''}">${fmtN(r.s[1])}</td>${A ? `<td class="${r.differ[1] ? 'bad' : ''}">${fmtN(r.f[1])}</td>` : ''}<td class="note-s">${esc(r.line.slice(0, 90))} (p. ${r.page})</td></tr>`).join('')}</tbody></table></div>` : '<p class="note-s">No balance sheet / statement of profit and loss figures were found in the pages read – check the kind of each page above.</p>') +
+    (bad.length ? `<p class="m-err">Totals that do not add up as read – a figure may be misread; look at the scan: ${bad.map(c => esc(c.what)).join('; ')}.</p>` : (R.checks || []).length ? '<p class="m-ok">The totals read add up.</p>' : '') +
+    (dt.length ? `<h3>Other details read</h3><table class="cmp"><tbody>${dt.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(String(v))}</td></tr>`).join('')}</tbody></table>` : '') +
+    '<p class="hint">Read by OCR: a digit can be misread. Every difference shown is a point to look at on the signed document, not a finding by itself.</p>';
+}
+const fmtN = n => n === null || n === undefined || n === '' ? '–' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const sdrop = $('#sdrop');
+async function takeScans(files) { const m = []; for (const f of files) { if (!/\.pdf$/i.test(f.name)) { m.push(`${f.name}: not a PDF – scan to PDF first.`); continue; } try { m.push(`${f.name}: ${await addScan(f)}`); } catch (e) { m.push(`${f.name}: could not be opened (${e.message || e}).`); } } $('#ocrProg').textContent = m.join(' '); }
+sdrop.onclick = () => $('#scanPdfs').click();
+sdrop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#scanPdfs').click(); } };
+$('#scanPdfs').onchange = e => { const f = Array.from(e.target.files); e.target.value = ''; if (f.length) takeScans(f); };
+['dragenter', 'dragover'].forEach(ev => sdrop.addEventListener(ev, e => { e.preventDefault(); sdrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => sdrop.addEventListener(ev, e => { e.preventDefault(); sdrop.classList.remove('over'); }));
+sdrop.addEventListener('drop', e => { const f = Array.from(e.dataTransfer.files || []); if (f.length) takeScans(f); });
+$('#ocrRun').onclick = runOcr;
+$('#ocrStopBtn').onclick = () => { ocrStop = true; $('#ocrProg').textContent = 'Stopping after this page…'; };
+
+const refresh = () => { renderForms(); bindInputs(); computeDates(); renderChecklist(); renderForms2(); renderScan(); };
 
 /* ---------- case files (also opens a file exported from the earlier stand-alone review tool) ---------- */
 const slug = s => String(s || 'company').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'company';

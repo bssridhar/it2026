@@ -67,6 +67,12 @@ table.cmp{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:12px}
 table.cmp th,table.cmp td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
 table.cmp th{background:var(--soft)}
 table.cmp tr.differ td{background:var(--fail-bg)}
+table.cmp td.bad{background:var(--fail-bg);color:var(--fail);font-weight:700}
+table.cmp.num td:nth-child(n+2):not(:last-child){text-align:right;white-space:nowrap}
+.sfile{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.sfile button{padding:1px 8px}
+#scanOut h3{font-size:14px;margin:16px 0 0}
+#pageTypes summary{cursor:pointer;font-size:13px;margin-top:10px}
 table.cmp tr.differ td:first-child{color:var(--fail);font-weight:700}
 .tw{overflow-x:auto}
 .sugg{margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--soft);font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
@@ -143,7 +149,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 
   <div class="panel no-print">
     <h2>Read the forms (optional)</h2>
-    <div id="drop" class="drop" tabindex="0" role="button"><b>Choose or drop the forms here</b><br><span class="hint">AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 – the PDFs saved from the MCA portal (filed or before filing). Read in this browser only. A scanned copy has no text and cannot be read here.</span></div>
+    <div id="drop" class="drop" tabindex="0" role="button"><b>Choose or drop the forms here</b><br><span class="hint">AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 – the PDFs saved from the MCA portal (filed or before filing). Read in this browser only. A scanned copy put here is passed on to "Signed documents" below.</span></div>
     <input type="file" id="formPdfs" accept=".pdf" multiple hidden>
     <div id="loaded" class="loaded"></div>
     <div id="formMsgs" class="msgs"></div>
@@ -152,6 +158,22 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
       <button type="button" class="primary" id="applySugg">Use the suggestions for the items not yet marked</button>
       <span class="note-s">Each item also shows its suggestion with a "Use" button. Pass is suggested only where the forms settle it; check the rest with the signed documents, minutes and registers.</span>
     </div>
+  </div>
+
+
+  <div class="panel no-print">
+    <h2>Signed documents – scanned copies (OCR, optional)</h2>
+    <div id="sdrop" class="drop" tabindex="0" role="button"><b>Choose or drop the signed documents here</b><br><span class="hint">The signed financial statements with the auditor's report, the Board's report and the AGM notice – scanned PDFs (one file or several), or PDFs with text. Read in this browser only, by OCR (about 5–10 seconds a page); nothing is uploaded. OCR works when the tool kit is opened from the tool kit server address (http://&lt;main computer&gt;:8080), not from the folder.</span></div>
+    <input type="file" id="scanPdfs" accept=".pdf" multiple hidden>
+    <div id="scanFiles"></div>
+    <div class="toolbar" id="ocrBar" style="display:none;margin:10px 0 0">
+      <button type="button" class="primary" id="ocrRun">Read the scanned pages (OCR)</button>
+      <button type="button" id="ocrStopBtn" hidden>Stop</button>
+      <span class="note-s" id="ocrProg"></span>
+    </div>
+    <details id="pageTypes" style="display:none"><summary>Pages read and what each was taken as – correct the kind of a page here if needed</summary><div id="pageList" class="tw"></div></details>
+    <div id="scanOut"></div>
+    <p class="hint">The figures of the balance sheet and statement of profit and loss (current and previous year) are compared with AOC-4, and the date at the signatures, UDIN, membership number, AGM date in the notice, number of Board meetings and the auditor's opinion are compared with the forms; the differences appear as suggestions in the checklist. To save time, give the pages to read (for example the balance sheet, profit and loss and the auditor's report pages). The text read is kept in the case file; the scanned file itself is not.</p>
   </div>
 
   <div class="panel">
@@ -172,7 +194,10 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 
 <script src="../shared/pdf.min.js"></script>
 <script src="../shared/pdf.worker.min.js"></script>
+<script src="../shared/ocr/tesseract.min.js"></script>
+<script src="../aocmgt/lib/scan.js"></script>
 <script src="lib/readform.js"></script>
+<script src="lib/scanread.js"></script>
 <script src="lib/autocheck.js"></script>
 <script src="lib/app.js"></script>
 <script src="../shared/casefile.js"></script>

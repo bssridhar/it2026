@@ -103,6 +103,7 @@
   /* the last two figures on a line are this year and last year (a small note number before them is skipped) */
   function amounts(t) {
     let u = t.replace(/\b\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}\b/g, ' ');
+    u = u.replace(/(\d)\.(?=\d{2,3},\d)/g, '$1,');   // OCR reads a grouping comma as a dot: 4.10,000 -> 4,10,000
     if (/as\s+at|year\s+ended|\b(19|20)\d\d\s*-\s*\d\d\b/i.test(u)) u = u.replace(/\b(19|20)\d\d\b(?!\d)/g, ' ');   // years only in date headings
     const n = numbersOf(u);
     if (!n.length) return null;
@@ -134,6 +135,7 @@
       let totals = 0;
       p.lines.forEach(l => {
         const t = l.t; let hit = null;
+        if (/^\W*statement\s+of\b|^\W*balance\s+sheet\s+as\s+(at|on)\b/i.test(t)) return;   // the heading, e.g. statement of profit and loss for the year ended ...
         if (/^\W*total\W*$|^\W*total\s+[\d(]/i.test(t.trim()) && rules === BS) { hit = totals === 0 ? 'bs_tot_l' : totals === 1 ? 'bs_tot_a' : null; totals++; }
         else for (const [id, re] of rules) if (re.test(t)) { hit = id; break; }   // the first item the line matches – a line is never used for another item
         if (!hit || out[hit]) return;

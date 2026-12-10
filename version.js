@@ -3,9 +3,11 @@
  * Changed with every release; do not edit.
  */
 window.KIT_VERSION = {
-  version: 46,
+  version: 47,
   date: "2026-12-10",
   whatsNew: [
+    "ROC Annual Form Review: \"Signed documents\" – add the signed financial statements with the auditor's report, the Board's report and the AGM notice (scanned PDFs read by OCR, or PDFs with text). The balance sheet and profit and loss figures (current and previous year) are compared with AOC-4, the totals are checked, and the date at the signatures, signing DINs, UDIN, membership number, AGM date in the notice, number of Board meetings, auditor's opinion and CARO are compared with the forms – the differences appear in the checklist suggestions. Choose the pages to read to save time; the kind of each page can be corrected. OCR works when the tool kit is opened from the tool kit server address.",
+    "AOC-4 and MGT-7 Data Sheet: figures read by OCR – a grouping comma read as a dot (4.10,000) is now taken correctly, and the heading \"Statement of profit and loss for the year ended …\" is no longer taken as the profit for the year.",
     "ROC Annual Form Review: \"Read the forms\" – choose or drop the AOC-4, MGT-7 / MGT-7A, Extract of Board's Report and AOC-2 PDFs saved from the MCA portal (read in the browser only). Key figures are compared across the forms (CIN, name, AGM date, capital, members, turnover, net worth, Board meetings, directors, authorising resolution – differences in red), the case details are filled in, and each checklist item gets a suggestion from the forms with the reason (Use, or Apply to all unmarked items). The forms read are kept in the case file. Scanned copies cannot be read here.",
     "New tool: ROC Annual Form Review (Company Law and Audit) – pre-filing checklist for AOC-4 and MGT-7 / MGT-7A with Pass / Fail / Query / N/A and observations, due dates from the AGM date, summary and print; case file per company (files saved from the earlier stand-alone review page open too).",
     "GSTR-9 / 9C Working: GSTR-2B Excel files (monthly or quarterly, also in parts) can be loaded with the PDFs – new \"GSTR-2B data\" sheet month-wise (ITC available Part A / B, not available, rule 37A reversal, rejected, taxable values) with GSTR-3B 4A(5) vs GSTR-2B; GSTR Recon shows nil rated / exempted 3.1(c) and GSTR-1 Table 8 with the difference; the GSTR-3B data sheet now has the months down the rows and the tables across.",
